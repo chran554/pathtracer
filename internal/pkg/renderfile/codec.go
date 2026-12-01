@@ -367,16 +367,21 @@ func (s *serializer) resourceImage(resourceIndex ResourceIndex, kind scene.Textu
 		return nil, nil
 	}
 
-	var decode func(*floatimage.FloatImage)
+	var decode func(*floatimage.FloatImage, string)
+
 	switch kind {
 	case scene.TextureTypeAlbedo:
-		decode = (*floatimage.FloatImage).GammaDecode
+		decode = func(image *floatimage.FloatImage, format string) {
+			if format != floatimage.EXRFormat {
+				image.GammaDecode()
+			}
+		}
 	case scene.TextureTypeNormalMap,
 		scene.TextureTypeNormalMap_OpenGL:
 		kind = scene.TextureTypeNormalMap_OpenGL
-		decode = convertFloatImageToNormalMapOpenGL
+		decode = func(image *floatimage.FloatImage, _ string) { convertFloatImageToNormalMapOpenGL(image) }
 	case scene.TextureTypeNormalMap_DirectX:
-		decode = convertFloatImageToNormalMapDirectX
+		decode = func(image *floatimage.FloatImage, _ string) { convertFloatImageToNormalMapDirectX(image) }
 	default:
 		kind = "" // All scalar maps share the raw image.
 	}

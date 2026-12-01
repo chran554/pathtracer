@@ -33,7 +33,7 @@ func GetCachedImage(filename string) *floatimage.FloatImage {
 	return floatImage
 }
 
-func GetOrReadCachedImage(cacheKey, imageName string, r io.Reader, decode func(*floatimage.FloatImage)) (*floatimage.FloatImage, error) {
+func GetOrReadCachedImage(cacheKey, imageName string, r io.Reader, decode func(img *floatimage.FloatImage, format string)) (*floatimage.FloatImage, error) {
 	globalImageCacheLock.Lock()
 	defer globalImageCacheLock.Unlock()
 
@@ -45,12 +45,12 @@ func GetOrReadCachedImage(cacheKey, imageName string, r io.Reader, decode func(*
 	}
 
 	fmt.Println("Image cache reading file:", imageName)
-	img, err := floatimage.Read(imageName, r)
+	img, format, err := floatimage.ReadWithFormat(imageName, r)
 	if err != nil {
 		return nil, err
 	}
 	if decode != nil {
-		decode(img)
+		decode(img, format)
 	}
 
 	fmt.Println("Image cache reading file:", imageName, "... done", img.String())

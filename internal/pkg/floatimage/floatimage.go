@@ -1,6 +1,7 @@
 package floatimage
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
@@ -167,11 +168,7 @@ func Load(filename string) (*FloatImage, error) {
 	}
 	defer f.Close()
 
-	image, err := Read(filename, f)
-	if err != nil {
-		return nil, err
-	}
-	return image, nil
+	return Read(filename, f)
 }
 
 func LoadOrPanic(filename string) *FloatImage {
@@ -186,13 +183,25 @@ func LoadOrPanic(filename string) *FloatImage {
 // Read reads an image from the given reader.
 // No gamma correction is applied.
 func Read(imageName string, r io.Reader) (*FloatImage, error) {
-	image, _, err := img.Decode(r)
-	if err != nil {
-		return nil, fmt.Errorf("could not decode image \"%s\": %w", imageName, err)
+	image, _, err := ReadWithFormat(imageName, r)
+	return image, err
+}
+
+// ReadWithFormat also returns the detected format for texture color-space handling.
+func ReadWithFormat(imageName string, r io.Reader) (image *FloatImage, format string, err error) {
+	reader := bufio.NewReader(r)
+
+	var ok bool
+	if image, format, err, ok = decodeEXR(imageName, r, reader); ok {
+		return image, format, err
 	}
 
-	floatImage := ConvertImageToFloatImage(imageName, image)
-	return floatImage, nil
+	decodedImage, format, err := img.Decode(reader)
+	if err != nil {
+		return nil, format, fmt.Errorf("could not decode image %q: %w", imageName, err)
+	}
+
+	return ConvertImageToFloatImage(imageName, decodedImage), format, nil
 }
 
 // ConvertImageToFloatImage converts an image.Image to a FloatImage.

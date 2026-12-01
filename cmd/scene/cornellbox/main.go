@@ -22,7 +22,7 @@ const (
 
 	imageWidth    = 800
 	imageHeight   = 400
-	magnification = 1.0
+	magnification = 2.0
 
 	viewPlaneDistance = 1500.0
 )

@@ -81,21 +81,41 @@ func TestSharedAlbedoAndTransparencyImage(t *testing.T) {
 	require.NoError(t, png.Encode(file, pixels))
 	require.NoError(t, file.Close())
 
+	projections := roundTripTextureRoles(t, path, scene.TextureTypeAlbedo, scene.TextureTypeTransparency)
+	assert.InDelta(t, 0.21586, projections[0].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-5)
+	assert.InDelta(t, 128.0/255, projections[1].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-6)
+}
+
+func TestSharedEXRTexture(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.texture")
+	image := floatimage.NewFloatImage(path, 1, 1)
+	pixel := color.NewColorRGBA(0.5, 1.5, 0.5, 0.25)
+	image.SetPixel(0, 0, pixel)
+	require.NoError(t, floatimage.WriteEXRImage(path, image, 1, nil))
+
+	projections := roundTripTextureRoles(t, path, scene.TextureTypeAlbedo, scene.TextureTypeNormalMap_OpenGL,
+		scene.TextureTypeNormalMap_DirectX, scene.TextureTypeRoughness)
+	assert.Equal(t, pixel, projections[0].Texture.Image.GetPixel(0, 0))
+	assert.Equal(t, color.NewColorRGBA(0, 1, 0, 0.25), projections[1].Texture.Image.GetPixel(0, 0))
+	assert.Equal(t, color.NewColorRGBA(0, -1, 0, 0.25), projections[2].Texture.Image.GetPixel(0, 0))
+	assert.Equal(t, pixel, projections[3].Texture.Image.GetPixel(0, 0))
+}
+
+func roundTripTextureRoles(t *testing.T, path string, kinds ...scene.TextureType) []*scene.ImageProjection {
+	t.Helper()
 	source := floatimage.ReferenceOrPanic(path)
 	material := scene.NewMaterial().C(color.WhiteTransparent).T(1, true, 1)
-	for _, kind := range []scene.TextureType{scene.TextureTypeAlbedo, scene.TextureTypeTransparency} {
+	for _, kind := range kinds {
 		material.PP(scene.NewTexture(source, kind), &vec3.Zero, vec3.UnitX, vec3.UnitY)
 	}
 	node := scene.NewSceneNode().S(scene.NewSphere(&vec3.Zero, 1, material))
 	camera := scene.NewCamera(&vec3.UnitZ, &vec3.Zero, 1, 1)
 	animation := scene.NewAnimation("shared texture", 2, 2, 1, false, false).AddFrame(scene.NewFrame("frame", 0, camera, node))
-	archive := filepath.Join(dir, "scene.zip")
+	archive := filepath.Join(t.TempDir(), "scene.zip")
 	require.NoError(t, WriteRenderFile(archive, animation))
 	restored, err := ReadRenderFile(archive)
 	require.NoError(t, err)
-	projections := restored.Frames[0].SceneNode.Spheres[0].Material.Projections
-	assert.InDelta(t, 0.21586, projections[0].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-5)
-	assert.InDelta(t, 128.0/255, projections[1].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-6)
+	return restored.Frames[0].SceneNode.Spheres[0].Material.Projections
 }
 
 func TestAbsorptionSerialization(t *testing.T) {
