@@ -1,12 +1,12 @@
 module pathtracer
 
-go 1.26.0
+go 1.27.4
 
 require (
 	github.com/mrjoshuak/go-openexr v1.4.38
 	github.com/schollz/progressbar/v3 v3.19.1
 	github.com/stretchr/testify v1.12.1
-	github.com/ungerik/go3d v0.0.0-20251020194721-1bde1320d420
+	github.com/ungerik/go3d v0.0.0-20261202105057-34ca07392e12
 	github.com/vmihailenco/msgpack/v5 v5.4.1
 )
 
