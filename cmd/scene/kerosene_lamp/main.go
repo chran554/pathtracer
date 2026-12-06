@@ -52,6 +52,7 @@ func main() {
 		)
 
 	keroseneLamp := obj.NewKeroseneLamp2(40, keroseneLampEmission, sootness)
+	keroseneLamp.GetFirstObjectByName("flame").CreateNEEBoundingSphere()
 	//keroseneLamp.RemoveObjectsByName("soot")
 	keroseneLamp.RotateY(&vec3.Zero, util.DegToRad(-90))
 	keroseneLamp.Translate(&vec3.T{20, tableBoard.Bounds.Ymax, -20})

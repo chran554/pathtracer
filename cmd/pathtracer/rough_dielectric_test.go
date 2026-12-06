@@ -66,10 +66,10 @@ func TestRoughGlassTwoSidedLighting(t *testing.T) {
 	glass := scene.NewMaterial().C(color.WhiteTransparent).M(0, 1).T(1, true, 1.5)
 	air := scene.NewMaterial().T(1, true, 1)
 	testScene := &scene.SceneNode{
-		FacetStructures: []*scene.FacetStructure{orientationTestPlane(glass)},
-		Discs: []*scene.Disc{
-			scene.NewDisc(&vec3.T{0, 0, 2}, &vec3.UnitZ, 1e9, scene.NewMaterial().E(color.NewColor(1, 0, 0), 1, true)),
-			scene.NewDisc(&vec3.T{0, 0, -2}, &vec3.UnitZ, 1e9, scene.NewMaterial().E(color.NewColor(0, 0, 1), 1, true)),
+		FacetStructures: []*scene.FacetStructure{
+			orientationTestPlane(glass),
+			testDisc(&vec3.T{0, 0, 2}, &vec3.UnitZ, 1e9, scene.NewMaterial().E(color.NewColor(1, 0, 0), 1, true)),
+			testDisc(&vec3.T{0, 0, -2}, &vec3.UnitZ, 1e9, scene.NewMaterial().E(color.NewColor(0, 0, 1), 1, true)),
 		},
 	}
 

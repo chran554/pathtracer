@@ -15,6 +15,7 @@ import (
 	"pathtracer/internal/pkg/renderpass"
 	"pathtracer/internal/pkg/scene"
 	"pathtracer/internal/pkg/util"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -48,7 +49,6 @@ type IntersectionInformation struct {
 	intersectedFacet              *scene.Facet
 	intersectedFacetVertexWeights *vec3.T
 	intersectedSphere             *scene.Sphere
-	intersectedDisc               *scene.Disc
 }
 
 type RenderFrameInformation struct {
@@ -61,7 +61,6 @@ type RenderFrameInformation struct {
 
 	amountFacets  int
 	amountSpheres int
-	amountDiscs   int
 
 	samplesPerPixel   int
 	maxRecursionDepth int
@@ -80,7 +79,6 @@ func NewRenderFrameInformation(scene *scene.SceneNode, animation *scene.Animatio
 		imageHeight:         animation.Height,
 		amountFacets:        scene.GetAmountFacets(),
 		amountSpheres:       scene.GetAmountSpheres(),
-		amountDiscs:         scene.GetAmountDiscs(),
 		samplesPerPixel:     frame.Camera.Samples,
 		maxRecursionDepth:   frame.Camera.RecursionDepth,
 		// renderStartTime:     time.Now(),
@@ -99,7 +97,6 @@ func NewIntersectionInformation() *IntersectionInformation {
 		intersectedFacet:              nil,
 		intersectedFacetVertexWeights: nil,
 		intersectedSphere:             nil,
-		intersectedDisc:               nil,
 	}
 }
 
@@ -138,6 +135,12 @@ func main() {
 	for frameIndex, frame := range animation.Frames {
 		frameInformation := NewRenderFrameInformation(frame.SceneNode, animation, frame)
 		frameInformation.frameIndex = frameIndex
+
+		neeTargets, err := collectNEETargets(frame.SceneNode)
+		if err != nil {
+			panic(fmt.Errorf("frame %d %q: %w", frameIndex, frame.Filename, err))
+		}
+
 		frameInformation.renderStartTime = time.Now()
 
 		renderMonitor.Initialize(animation.AnimationName, frame.Filename, animation.Width, animation.Height)
@@ -147,20 +150,20 @@ func main() {
 
 		fmt.Println()
 		fmt.Println("Initialize scene...")
-		scn := frame.SceneNode
-		initializeScene(scn)
+		initializeScene(frame.SceneNode)
 
 		renderedPixelData := floatimage.NewFloatImage(animation.AnimationName, animation.Width, animation.Height)
 		renderedPixelData.Fill(color.NewColorRGBA(0, 0, 0, 0))
 
 		fmt.Println(frameInformationProgressSummary(frameInformation, startRenderTimestamp))
-		if err := render(frame, animation.Width, animation.Height, renderedPixelData, renderMonitor); err != nil {
+		if err := render(frame, animation.Width, animation.Height, renderedPixelData, renderMonitor, neeTargets); err != nil {
 			panic(err)
 		}
 
 		fmt.Println("Releasing resources...")
-		deInitializeScene(scn)
+		deInitializeScene(frame.SceneNode)
 		frame.SceneNode = nil
+		neeTargets[frameIndex] = nil
 
 		frameInformation.renderEndTime = time.Now()
 		fmt.Println()
@@ -226,9 +229,6 @@ func frameInformationPreRenderText(frameInformation RenderFrameInformation) stri
 	if frameInformation.amountSpheres > 0 {
 		stringBuilder.WriteString(fmt.Sprintf("Amount spheres:        %s\n", util.FormatInt(frameInformation.amountSpheres)))
 	}
-	if frameInformation.amountDiscs > 0 {
-		stringBuilder.WriteString(fmt.Sprintf("Amount discs:          %s\n", util.FormatInt(frameInformation.amountDiscs)))
-	}
 
 	return stringBuilder.String()
 }
@@ -281,11 +281,6 @@ func initializeScene(scn *scene.SceneNode) {
 
 func _initializeScene(scene *scene.SceneNode) {
 	// fmt.Printf("Scene: %+v\n", scene)
-
-	discs := scene.GetDiscs()
-	for _, disc := range discs {
-		disc.Initialize()
-	}
 
 	spheres := scene.GetSpheres()
 	if len(spheres) < 10 {
@@ -371,16 +366,6 @@ func subdivideSpheres(spheres []*scene.Sphere) []*scene.SceneNode {
 func deInitializeScene(scene *scene.SceneNode) {
 	scene.Clear()
 
-	discs := scene.GetDiscs()
-
-	for _, disc := range discs {
-		if disc.Material != nil {
-			for _, projection := range disc.Material.Projections {
-				projection.ClearProjection()
-			}
-		}
-	}
-
 	spheres := scene.GetSpheres()
 
 	for _, sphere := range spheres {
@@ -392,7 +377,7 @@ func deInitializeScene(scene *scene.SceneNode) {
 	}
 }
 
-func render(frame *scene.Frame, width int, height int, renderedPixelData *floatimage.FloatImage, rm *rendermonitor.RenderMonitor) error {
+func render(frame *scene.Frame, width int, height int, renderedPixelData *floatimage.FloatImage, rm *rendermonitor.RenderMonitor, neeTargets []*scene.NEEBoundingSphere) error {
 	initialMedia, err := frame.InitialMediumStack()
 	if err != nil {
 		return fmt.Errorf("frame %q: %w", frame.Filename, err)
@@ -421,7 +406,7 @@ func render(frame *scene.Frame, width int, height int, renderedPixelData *floati
 	for _, renderPass := range renderPasses.RenderPasses {
 		for y := 0; (y + renderPass.Dy) < height; y += renderPasses.MaxPixelHeight {
 			wg.Add(1)
-			go parallelPixelRendering(renderedPixelData, camera, scn, initialMedia, width, height, y, renderPass, renderPasses.MaxPixelWidth, amountSamples, &wg, pixelCounter, progressbar, rm)
+			go parallelPixelRendering(renderedPixelData, camera, scn, initialMedia, neeTargets, width, height, y, renderPass, renderPasses.MaxPixelWidth, amountSamples, &wg, pixelCounter, progressbar, rm)
 		}
 		wg.Wait()
 	}
@@ -439,7 +424,7 @@ func render(frame *scene.Frame, width int, height int, renderedPixelData *floati
 	return nil
 }
 
-func parallelPixelRendering(renderedPixelData *floatimage.FloatImage, camera *scene.Camera, scn *scene.SceneNode, initialMedia []*scene.Material, width int, height int, y int, renderPass renderpass.RenderPass, maxPixelWidth int, amountSamples int, wg *sync.WaitGroup, pixelCounter *atomic.Int64, progressbar *progressbar2.ProgressBar, rm *rendermonitor.RenderMonitor) {
+func parallelPixelRendering(renderedPixelData *floatimage.FloatImage, camera *scene.Camera, scn *scene.SceneNode, initialMedia []*scene.Material, neeTargets []*scene.NEEBoundingSphere, width int, height int, y int, renderPass renderpass.RenderPass, maxPixelWidth int, amountSamples int, wg *sync.WaitGroup, pixelCounter *atomic.Int64, progressbar *progressbar2.ProgressBar, rm *rendermonitor.RenderMonitor) {
 	defer wg.Done()
 
 	// Debug ray at a specific pixel
@@ -447,14 +432,14 @@ func parallelPixelRendering(renderedPixelData *floatimage.FloatImage, camera *sc
 		fmt.Printf("debugging at pixel (%d, %d)...\n", debugPixel.x, debugPixel.y)
 
 		cameraRay := scene.CreateCameraRay(debugPixel.x, debugPixel.y, width, height, camera, 1)
-		col := traceCameraPath(cameraRay, camera, scn, initialMedia)
+		col := traceCameraPath(cameraRay, camera, scn, initialMedia, neeTargets)
 		fmt.Printf("Debug pixel %+v has color: %+v\n", debugPixel, col)
 	}
 
 	for x := 0; (x + renderPass.Dx) < width; x += maxPixelWidth {
 		for sampleIndex := 0; sampleIndex < amountSamples; sampleIndex++ {
 			cameraRay := scene.CreateCameraRay(x+renderPass.Dx, y+renderPass.Dy, width, height, camera, sampleIndex)
-			col := traceCameraPath(cameraRay, camera, scn, initialMedia)
+			col := traceCameraPath(cameraRay, camera, scn, initialMedia, neeTargets)
 			renderedPixelData.GetPixel(x+renderPass.Dx, y+renderPass.Dy).ChannelAdd(col)
 
 			progressbar.Add(1)
@@ -592,6 +577,19 @@ func tracePath(ray *scene.Ray, camera *scene.Camera, scn *scene.SceneNode, curre
 
 // tracePathSampled carries the random stream through recursion for reproducible transport tests.
 func tracePathSampled(ray *scene.Ray, camera *scene.Camera, scn *scene.SceneNode, currentDepth int, rayContexts []*scene.Material, random func() float64) *color.Color {
+	return tracePathSampledWithNeeTargets(ray, camera, scn, currentDepth, rayContexts, random, nil)
+}
+
+// tracePathSampledWithNeeTargets traces path radiance with optional diffuse directional guidance.
+// ray is the ray to intersect in world space.
+// camera supplies the render mode and maximum scene bounce depth.
+// scn is the root of the scene hierarchy.
+// currentDepth counts scene bounces from the camera.
+// rayContexts contains enclosing media in order from outermost to innermost.
+// random supplies independent uniform draws in [0,1).
+// neeTargets contains frame targets for the ordinary path, or nil on a guided path.
+// The result is the linear radiance and hit alpha along the ray.
+func tracePathSampledWithNeeTargets(ray *scene.Ray, camera *scene.Camera, scn *scene.SceneNode, currentDepth int, rayContexts []*scene.Material, random func() float64, neeTargets []*scene.NEEBoundingSphere) *color.Color {
 	outgoingRadiance := color.NewColorRGBA(0, 0, 0, 0)
 
 	if currentDepth > camera.RecursionDepth {
@@ -615,10 +613,6 @@ func tracePathSampled(ray *scene.Ray, camera *scene.Camera, scn *scene.SceneNode
 
 			for _, sphere := range currentSceneNode.GetSpheres() {
 				processSphereIntersection(ray, sphere, ii)
-			}
-
-			for _, disc := range currentSceneNode.GetDiscs() {
-				processDiscIntersection(ray, disc, ii)
 			}
 
 			for _, facetStructure := range currentSceneNode.GetFacetStructures() {
@@ -653,43 +647,31 @@ func tracePathSampled(ray *scene.Ray, camera *scene.Camera, scn *scene.SceneNode
 
 			if !ii.material.RayTerminator {
 				geometricNormal, shadingNormal, isIngoingRay := orientSurfaceNormals(ii, ray.Heading)
-				newRayHeading := ray.Heading
-				bounce := noBounce
-				bounceWeight := [3]float64{1, 1, 1}
-
 				roughness := roughnessValue(ii)
 				metallicness := metallicnessValue(ii)
-
-				outgoingRadiance.A = 1 // Record the hit even if the scattering sample is rejected.
+				base := surfaceBaseColor(albedo)
 				incidentIndex, transmittedIndex := boundaryRefractionIndices(ii.material, rayContexts, isIngoingRay)
-				sample := sampleSurface(ii.material, roughness, metallicness, transparency, surfaceBaseColor(albedo), &geometricNormal, &shadingNormal, ray.Heading, incidentIndex, transmittedIndex, random)
 
-				newRayHeading, bounceWeight, bounce = sample.heading, sample.weight, sample.bounce
-				if bounce == transmissionBounce && newRayHeading != nil && ii.material.SolidObject && ii.material.RefractionIndex > 0 {
+				outgoingRadiance.A = 1 // Record the hit even if both proposals are clipped.
+				ordinary := sampleSurface(ii.material, roughness, metallicness, transparency, base, &geometricNormal, &shadingNormal, ray.Heading, incidentIndex, transmittedIndex, random)
+				if ordinary.bounce == diffuseBounce && len(neeTargets) > 0 && currentDepth < camera.RecursionDepth {
+					var guided surfaceSample
+					ordinary, guided = splitDiffuseSample(ordinary, ii.intersectionPoint, neeTargets, base, &geometricNormal, &shadingNormal, ray.Heading, roughness, incidentIndex, transmittedIndex, random)
+					if guided.heading != nil {
+						// A secondary path may cross several nested media. Give it its own stack.
+						addBounceRadiance(outgoingRadiance, guided, ii.intersectionPoint, &geometricNormal, camera, scn, currentDepth, slices.Clone(rayContexts), random, nil)
+					}
+				}
+
+				if ordinary.bounce == transmissionBounce && ordinary.heading != nil && ii.material.SolidObject && ii.material.RefractionIndex > 0 {
 					if isIngoingRay {
 						rayContexts = append(rayContexts, ii.material)
 					} else if len(rayContexts) > 1 {
 						rayContexts = rayContexts[:len(rayContexts)-1]
 					}
 				}
-
-				if newRayHeading != nil {
-					newRayHeading.Normalize()
-					rayStartOffset := geometricNormal.Scaled(epsilonDistance)
-					if util.CosineNegative(newRayHeading, &geometricNormal) {
-						(&rayStartOffset).Invert()
-					}
-
-					newRayOrigin := ii.intersectionPoint.Added(&rayStartOffset)
-					newRay := scene.Ray{Origin: &newRayOrigin, Heading: newRayHeading}
-					incomingRadiance := tracePathSampled(&newRay, camera, scn, currentDepth+1, rayContexts, random)
-					outgoingRadiance = incomingRadiance.Copy()
-
-					outgoingRadiance.A = 1
-					// The BSDF sample already includes RGB Fresnel, albedo, and PDF weighting.
-					outgoingRadiance.R *= float32(bounceWeight[0])
-					outgoingRadiance.G *= float32(bounceWeight[1])
-					outgoingRadiance.B *= float32(bounceWeight[2])
+				if ordinary.heading != nil {
+					addBounceRadiance(outgoingRadiance, ordinary, ii.intersectionPoint, &geometricNormal, camera, scn, currentDepth, rayContexts, random, neeTargets)
 				}
 			}
 
@@ -713,6 +695,31 @@ func tracePathSampled(ray *scene.Ray, camera *scene.Camera, scn *scene.SceneNode
 	}
 
 	return outgoingRadiance
+}
+
+// addBounceRadiance traces a continuation and adds its weighted incoming RGB radiance.
+// result receives the weighted RGB contribution.
+// sample contains a valid outgoing direction and RGB throughput.
+// point is the world-space intersection before the geometric offset.
+// geometric is the unit geometric normal facing the incident ray.
+// camera supplies the rendering mode and bounce depth limit.
+// scn is the scene containing the continuation.
+// currentDepth is the depth of the surface launching the continuation.
+// rayContexts contains the media traversed by the outgoing ray.
+// random supplies independent uniform draws in [0,1).
+// neeTargets are the frame targets available to subsequent diffuse bounces.
+func addBounceRadiance(result *color.Color, sample surfaceSample, point, normal *vec3.T, camera *scene.Camera, scn *scene.SceneNode, currentDepth int, rayContexts []*scene.Material, random func() float64, neeTargets []*scene.NEEBoundingSphere) {
+	sample.heading.Normalize()
+	offset := normal.Scaled(epsilonDistance)
+	if util.CosineNegative(sample.heading, normal) {
+		offset.Invert()
+	}
+	origin := point.Added(&offset)
+	ray := scene.Ray{Origin: &origin, Heading: sample.heading}
+	incoming := tracePathSampledWithNeeTargets(&ray, camera, scn, currentDepth+1, rayContexts, random, neeTargets)
+	result.R += incoming.R * float32(sample.weight[0])
+	result.G += incoming.G * float32(sample.weight[1])
+	result.B += incoming.B * float32(sample.weight[2])
 }
 
 func metallicnessValue(ii *IntersectionInformation) float64 {
@@ -852,32 +859,6 @@ func processFacetStructureIntersection(ray *scene.Ray, facetStructure *scene.Fac
 
 			ii.intersectedFacet = tmpIntersectionFacet
 			ii.intersectedSphere = nil
-			ii.intersectedDisc = nil
-		}
-	}
-}
-
-func processDiscIntersection(ray *scene.Ray, disc *scene.Disc, ii *IntersectionInformation) {
-	tempIntersection, tempIntersectionPoint, tempIntersectionNormal := scene.DiscIntersection(ray, disc)
-
-	if tempIntersection {
-		distance := vec3.Distance(ray.Origin, tempIntersectionPoint)
-		if distance < ii.shortestDistance && distance > epsilonDistance {
-			ii.perturbedNormalAtIntersection = nil       // Discard the previous hit's normal map.
-			ii.intersection = tempIntersection           // Set to true, there has been an intersection
-			ii.intersectionPoint = tempIntersectionPoint // Save the intersection point of the closest intersection
-			ii.shortestDistance = distance               // Save the shortest intersection distance
-			ii.material = disc.Material
-			ii.normalAtIntersection = tempIntersectionNormal // Should be normalized from initialization
-
-			ii.intersectedFacet = nil
-			ii.intersectedSphere = nil
-			ii.intersectedDisc = disc
-
-			// Flip normal if it is pointing away from the incoming ray
-			if util.CosinePositive(ii.normalAtIntersection, ray.Heading) {
-				ii.normalAtIntersection.Invert()
-			}
 		}
 	}
 }
@@ -917,7 +898,6 @@ func processSphereIntersection(ray *scene.Ray, sphere *scene.Sphere, ii *Interse
 
 			ii.intersectedFacet = nil
 			ii.intersectedSphere = sphere
-			ii.intersectedDisc = nil
 
 			// Flip normal if it is pointing away from the incoming ray
 			//if vectorCosinePositive(normalAtIntersection, ray.Heading) {

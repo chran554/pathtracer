@@ -74,7 +74,7 @@ func main() {
 	skyDome := scene.NewSphere(&vec3.T{0, 0, 0}, 10*100, skyMaterial).N("sky dome")
 
 	scn := scene.NewSceneNode().
-		// D(ground).
+		// FS(ground).
 		FS(ribbon).
 		S(sphere, topSphere, bottomSphere, skyDome)
 

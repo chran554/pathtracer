@@ -113,14 +113,16 @@ func main() {
 	triangle.Translate(&vec3.T{0.0, podiumHeight, 0.0})
 	triangle.Translate(&triangleLocation)
 
-	// Disc primitive
+	// Tessellated disc
 	discPodium := obj.NewBox(obj.BoxCenteredYPositive)
 	discPodium.Material = podiumMaterial
 	discPodium.Scale(&vec3.Zero, &vec3.T{podiumWidth, podiumHeight, podiumWidth})
 	discPodium.Translate(&discLocation) // Move podium to location
 
 	discMaterial := scene.NewMaterial().C(color.NewColor(1.00, 0.70, 0.70)).M(0, 0.2)
-	disc := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.T{0, 0, -1}, discRadius, discMaterial).N("Disc primitive")
+	disc := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.T{0, 0, -1}, discRadius, 36)
+	disc.Material = discMaterial
+	disc.Name = "Tessellated disc"
 	disc.RotateX(&vec3.Zero, -math.Pi/8)
 	disc.RotateY(&vec3.Zero, -math.Pi*2/8)
 	disc.Translate(&vec3.T{0.0, podiumHeight + discRadius, 0.0})
@@ -129,8 +131,7 @@ func main() {
 	// Scene
 	scn := scene.NewSceneNode().
 		S(sphere).
-		D(disc).
-		FS(cornellBox, triangle, spherePodium, discPodium, trianglePodium, gopherBlue, gopherPurple, gopherYellow)
+		FS(disc, cornellBox, triangle, spherePodium, discPodium, trianglePodium, gopherBlue, gopherPurple, gopherYellow)
 
 	animationStartIndex := 0
 	animationEndIndex := amountAnimationFrames - 1

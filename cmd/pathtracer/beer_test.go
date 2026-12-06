@@ -128,9 +128,11 @@ func TestTracePathBeerInternalReflection(test *testing.T) {
 			// cos(theta)=0.5 forces TIR from glass to air. Each leg spans one
 			// unit along z, so the total geometric length is four units.
 			scn := &scene.SceneNode{
-				FacetStructures: []*scene.FacetStructure{orientationTestPlane(boundary)},
-				Discs: []*scene.Disc{scene.NewDisc(&vec3.T{2 * math.Sqrt(3), 0, -1}, &vec3.UnitZ, 0.01,
-					scene.NewMaterial().E(color.White, 1, true))},
+				FacetStructures: []*scene.FacetStructure{
+					orientationTestPlane(boundary),
+					testDisc(&vec3.T{2 * math.Sqrt(3), 0, -1}, &vec3.UnitZ, 0.01,
+						scene.NewMaterial().E(color.White, 1, true)),
+				},
 			}
 			stack := []*scene.Material{scene.NewMaterial().T(1, true, 1), medium}
 			actual := traceTransmissionPath(&scene.Ray{Origin: &vec3.T{0, 0, -1}, Heading: &vec3.T{math.Sqrt(0.75), 0, 0.5}},

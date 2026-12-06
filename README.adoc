@@ -88,7 +88,7 @@ A lot of functionality is on display in the link:documentation/functionality/fun
 * Load scene-files (json-based file format) capable of multi frame animations.
 * xref:documentation/functionality/functionality.adoc#cornell-box[Pathtracing] algorithm
 
-* xref:documentation/functionality/functionality.adoc#primitives[Primitives]: sphere, disc (circle on plane), triangle (facet)
+* xref:documentation/functionality/functionality.adoc#primitives[Primitives]: sphere and triangle (facet). Discs are generated as triangle fans.
 * Scene building - primitives in hierarchies and translation, scaling, and rotation on any level.
 * Bounding boxes (orthogonal aligned and hierarchically arranged)
 * Reading (and writing) of Wavefront `.obj` 3D object file format (along with accompanying `.mtl` file)

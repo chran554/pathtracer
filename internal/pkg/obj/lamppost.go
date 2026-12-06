@@ -18,18 +18,25 @@ func NewLamppost(scale float64, emission float64) *scene.FacetStructure {
 		C(color.NewColor(0.20, 0.10, 0.08)).
 		M(0, 0.3)
 
-	warmWhiteColor := color.KelvinTemperatureColor2(5000)
-	lampMaterial0 := scene.NewMaterial().N("lamp_0").C(color.White).E(warmWhiteColor, emission, true)
-	lampMaterial1 := scene.NewMaterial().N("lamp_1").C(color.White).E(warmWhiteColor, emission, true)
-	lampMaterial2 := scene.NewMaterial().N("lamp_2").C(color.White).E(warmWhiteColor, emission, true)
-	lampMaterial3 := scene.NewMaterial().N("lamp_3").C(color.White).E(warmWhiteColor, emission, true)
-
 	lamppost.Material = lamppostMaterial
 
-	lamppost.GetFirstObjectBySubstructureName("lamp_0").Material = lampMaterial0
-	lamppost.GetFirstObjectBySubstructureName("lamp_1").Material = lampMaterial1
-	lamppost.GetFirstObjectBySubstructureName("lamp_2").Material = lampMaterial2
-	lamppost.GetFirstObjectBySubstructureName("lamp_3").Material = lampMaterial3
+	lamp0 := lamppost.GetFirstObjectBySubstructureName("lamp_0")
+	lamp1 := lamppost.GetFirstObjectBySubstructureName("lamp_1")
+	lamp2 := lamppost.GetFirstObjectBySubstructureName("lamp_2")
+	lamp3 := lamppost.GetFirstObjectBySubstructureName("lamp_3")
+
+	lamp0.CreateNEEBoundingSphere()
+	lamp1.CreateNEEBoundingSphere()
+	lamp2.CreateNEEBoundingSphere()
+	lamp3.CreateNEEBoundingSphere()
+
+	warmWhiteColor := color.KelvinTemperatureColor2(5000)
+	lampMaterial := scene.NewMaterial().N("lamp_0").C(color.White).E(warmWhiteColor, emission, true)
+
+	lamp0.Material = lampMaterial
+	lamp1.Material = lampMaterial
+	lamp2.Material = lampMaterial
+	lamp3.Material = lampMaterial
 
 	return lamppost
 }

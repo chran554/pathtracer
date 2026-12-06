@@ -80,9 +80,9 @@ func TestRoughThinWallInMedium(t *testing.T) {
 	for _, index := range []float64{1.33, 1.5} {
 		glass := scene.NewMaterial().C(color.WhiteTransparent).M(0, 1).T(1, false, index).Absorb(color.NewColorGrey(100))
 		emitter := scene.NewMaterial().E(color.White, 1, true)
-		world := &scene.SceneNode{Discs: []*scene.Disc{
-			scene.NewDisc(&vec3.T{}, &vec3.UnitZ, 5, glass),
-			scene.NewDisc(&vec3.T{0, 0, -1}, &vec3.UnitZ, 5, emitter),
+		world := &scene.SceneNode{FacetStructures: []*scene.FacetStructure{
+			testDisc(&vec3.T{}, &vec3.UnitZ, 5, glass),
+			testDisc(&vec3.T{0, 0, -1}, &vec3.UnitZ, 5, emitter),
 		}}
 
 		// Matching indices bypass both faces. Otherwise force normal transmission at both.
@@ -105,21 +105,21 @@ func TestRoughThinWallAgainstSlab(t *testing.T) {
 	thin := scene.NewMaterial().C(color.WhiteTransparent).M(0, roughness).T(1, false, 1.5)
 	solid := scene.NewMaterial().C(color.WhiteTransparent).M(0, roughness).T(1, true, 1.5)
 	backNormal := vec3.UnitZ.Inverted()
-	wall := &scene.SceneNode{Discs: []*scene.Disc{scene.NewDisc(&vec3.T{}, &vec3.UnitZ, 1e9, thin)}}
-	slab := &scene.SceneNode{Discs: []*scene.Disc{
-		scene.NewDisc(&vec3.T{}, &vec3.UnitZ, 1e9, solid),
-		scene.NewDisc(&vec3.T{0, 0, -0.001}, &backNormal, 1e9, solid),
+	wall := &scene.SceneNode{FacetStructures: []*scene.FacetStructure{testDisc(&vec3.T{}, &vec3.UnitZ, 1e9, thin)}}
+	slab := &scene.SceneNode{FacetStructures: []*scene.FacetStructure{
+		testDisc(&vec3.T{}, &vec3.UnitZ, 1e9, solid),
+		testDisc(&vec3.T{0, 0, -0.001}, &backNormal, 1e9, solid),
 	}}
 
 	// Red identifies the front hemisphere. Green and blue split the back hemisphere
 	// into a central cone and its complement. Their sum measures furnace energy.
-	lights := []*scene.Disc{
-		scene.NewDisc(&vec3.T{0, 0, 100}, &vec3.UnitZ, 1e12, scene.NewMaterial().E(color.NewColor(1, 0, 0), 1, true)),
-		scene.NewDisc(&vec3.T{0, 0, -100}, &vec3.UnitZ, 50, scene.NewMaterial().E(color.NewColor(0, 1, 0), 1, true)),
-		scene.NewDisc(&vec3.T{0, 0, -101}, &vec3.UnitZ, 1e12, scene.NewMaterial().E(color.NewColor(0, 0, 1), 1, true)),
+	lights := []*scene.FacetStructure{
+		testDisc(&vec3.T{0, 0, 100}, &vec3.UnitZ, 1e12, scene.NewMaterial().E(color.NewColor(1, 0, 0), 1, true)),
+		testDisc(&vec3.T{0, 0, -100}, &vec3.UnitZ, 50, scene.NewMaterial().E(color.NewColor(0, 1, 0), 1, true)),
+		testDisc(&vec3.T{0, 0, -101}, &vec3.UnitZ, 1e12, scene.NewMaterial().E(color.NewColor(0, 0, 1), 1, true)),
 	}
-	wall.Discs = append(wall.Discs, lights...)
-	slab.Discs = append(slab.Discs, lights...)
+	wall.FacetStructures = append(wall.FacetStructures, lights...)
+	slab.FacetStructures = append(slab.FacetStructures, lights...)
 	media := []*scene.Material{scene.NewMaterial().T(1, true, 1)}
 
 	for _, side := range []float64{-1, 1} {
@@ -159,9 +159,9 @@ func TestTexturedThinWallRoughness(t *testing.T) {
 			radialDraw := slope * slope / (slope*slope + width*width)
 			draws = []float64{0, 0.5, 0, 0, 0.99, 0.99, 0.5, radialDraw, 0.25, 0.99, 0.99}
 		}
-		world := &scene.SceneNode{Discs: []*scene.Disc{
-			scene.NewDisc(&vec3.T{}, &vec3.UnitZ, 10, wall),
-			scene.NewDisc(&target, &vec3.UnitZ, 0.001, scene.NewMaterial().E(color.White, 1, true)),
+		world := &scene.SceneNode{FacetStructures: []*scene.FacetStructure{
+			testDisc(&vec3.T{}, &vec3.UnitZ, 10, wall),
+			testDisc(&target, &vec3.UnitZ, 0.001, scene.NewMaterial().E(color.White, 1, true)),
 		}}
 		ray := &scene.Ray{Origin: &vec3.UnitZ, Heading: &vec3.T{0, 0, -1}}
 		camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}

@@ -56,7 +56,9 @@ func main() {
 		vec3.UnitX.Scaled(150*3),
 		vec3.UnitZ.Scaled(150*3),
 	)
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, groundMaterial).N("Ground")
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, 36)
+	ground.Material = groundMaterial
+	ground.Name = "Ground"
 
 	mapTextLines, _ := readLines("cmd/scene/aoc_2022_d12/resources/map.txt")
 	karta := parseMap(mapTextLines)
@@ -140,7 +142,7 @@ func main() {
 
 	//fmt.Printf("%+v\n", landscape.Bounds)
 
-	scn := scene.NewSceneNode().S(skyDome /*, sun*/ /*, moon*/).D(ground).FS(landscape)
+	scn := scene.NewSceneNode().S(skyDome /*, sun*/ /*, moon*/).FS(ground, landscape)
 
 	var curvePoints []*vec3.T
 	for _, position := range pathPositions {

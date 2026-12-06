@@ -67,7 +67,9 @@ func main() {
 
 	groundProjection := scene.NewParallelImageProjection(scene.NewTextureReferenceOrPanic("textures/ground/soil-cracked.png", scene.TextureTypeAlbedo), &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(gopher.Bounds.SizeY()*2), vec3.UnitZ.Scaled(gopher.Bounds.SizeY()*2))
 	groundMaterial := scene.NewMaterial().N("Ground material").P(groundProjection)
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, groundMaterial).N("Ground")
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, 36)
+	ground.Material = groundMaterial
+	ground.Name = "Ground"
 
 	// Spheres
 
@@ -79,8 +81,7 @@ func main() {
 
 	scn := scene.NewSceneNode().
 		S(skyDome, gopherLight).
-		FS(gopher).
-		D(ground).
+		FS(gopher, ground).
 		SN(childSceneNode)
 
 	startAngle := math.Pi / 2.0

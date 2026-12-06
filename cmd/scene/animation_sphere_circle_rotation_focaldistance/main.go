@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"pathtracer/internal/pkg/color"
+	"pathtracer/internal/pkg/obj"
 	"pathtracer/internal/pkg/renderfile"
 	"pathtracer/internal/pkg/scene"
 
@@ -32,7 +33,8 @@ func main() {
 	groundMaterial := scene.NewMaterial().
 		C(color.NewColor(0.5, 0.5, 0.5)).
 		PP(scene.NewTextureReferenceOrPanic("textures/white_marble.png", scene.TextureTypeAlbedo), groundOrigin, vec3.UnitX.Scaled(50), vec3.UnitZ.Scaled(50))
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, 600, groundMaterial)
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, 600, 36)
+	ground.Material = groundMaterial
 
 	nominalFocusDistance := cameraOrigin.Length()
 
@@ -49,7 +51,7 @@ func main() {
 		viewPlaneDistance := nominalViewPlaneDistance
 		//viewPlaneDistance := nominalViewPlaneDistance + (nominalViewPlaneDistance/2.0)*float64(math.Sin(math.Pi*2.0*animationProgress))
 
-		scn := scene.NewSceneNode().D(ground)
+		scn := scene.NewSceneNode().FS(ground)
 
 		for ballIndex := range amountBalls {
 			s := 2.0 * math.Pi

@@ -59,7 +59,9 @@ func main() {
 
 	// Ground
 	groundMaterial := scene.NewMaterial().N("Ground material").PP(imageSoilCracked, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(150), vec3.UnitZ.Scaled(150))
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, groundMaterial).N("Ground")
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, 36)
+	ground.Material = groundMaterial
+	ground.Name = "Ground"
 
 	// Camera
 	cameraOrigin := tessellatedSphereBounds.Center().Add(&vec3.T{25, 25, -250})
@@ -87,7 +89,7 @@ func main() {
 		lamp2.Material = lampMaterial2
 		lamp2.RotateY(tessellatedSphere.Bounds.Center(), 2*math.Pi*animationProgress)
 
-		scn := scene.NewSceneNode().S(skyDome).D(ground).FS(lamp).FS(lamp2).FS(tessellatedSphere)
+		scn := scene.NewSceneNode().S(skyDome).FS(ground, lamp, lamp2, tessellatedSphere)
 		frame := scene.NewFrame(animation.AnimationName, frameIndex, camera, scn)
 		animation.AddFrame(frame)
 	}

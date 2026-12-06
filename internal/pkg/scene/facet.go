@@ -163,13 +163,7 @@ func (f *Facet) RotateZ(rotationOrigin *vec3.T, angle float64) {
 
 func (f *Facet) rotateByQuaternion(rotationOrigin *vec3.T, q quaternion.T, rotatedPoints map[*vec3.T]struct{}, rotatedNormals map[*vec3.T]struct{}, rotatedVertexNormals map[*vec3.T]struct{}, rotatedVertexTangents map[*vec3.T]struct{}) {
 	for _, vertex := range f.Vertices {
-		if _, ok := rotatedPoints[vertex]; !ok {
-			vertex.Sub(rotationOrigin)
-			q.RotateVec3(vertex)
-			vertex.Add(rotationOrigin)
-
-			rotatedPoints[vertex] = struct{}{}
-		}
+		rotatePointByQuaternion(vertex, rotationOrigin, q, rotatedPoints)
 	}
 
 	if _, ok := rotatedNormals[f.Normal]; !ok {
@@ -196,17 +190,7 @@ func (f *Facet) rotateByQuaternion(rotationOrigin *vec3.T, q quaternion.T, rotat
 
 func (f *Facet) rotate(rotationOrigin *vec3.T, rotationMatrix mat3.T, rotatedPoints map[*vec3.T]struct{}, rotatedNormals map[*vec3.T]struct{}, rotatedVertexNormals map[*vec3.T]struct{}, rotatedVertexTangents map[*vec3.T]struct{}) {
 	for _, vertex := range f.Vertices {
-		if _, ok := rotatedPoints[vertex]; !ok {
-			newVertex := vertex.Subed(rotationOrigin)
-			rotateVector(&newVertex, rotationMatrix)
-			newVertex.Add(rotationOrigin)
-
-			vertex[0] = newVertex[0]
-			vertex[1] = newVertex[1]
-			vertex[2] = newVertex[2]
-
-			rotatedPoints[vertex] = struct{}{}
-		}
+		rotatePoint(vertex, rotationOrigin, rotationMatrix, rotatedPoints)
 	}
 
 	if _, ok := rotatedNormals[f.Normal]; !ok {
@@ -261,10 +245,7 @@ func (f *Facet) translate(translation *vec3.T, translatedPoints map[*vec3.T]stru
 
 func (f *Facet) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints map[*vec3.T]struct{}, scaledNormals map[*vec3.T]struct{}, scaledTangents map[*vec3.T]struct{}) {
 	for _, vertex := range f.Vertices {
-		if _, ok := scaledPoints[vertex]; !ok {
-			vertex.Sub(scaleOrigin).Mul(scale).Add(scaleOrigin)
-			scaledPoints[vertex] = struct{}{}
-		}
+		scalePoint(vertex, scaleOrigin, scale, scaledPoints)
 	}
 
 	if f.Normal != nil {

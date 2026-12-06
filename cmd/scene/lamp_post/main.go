@@ -58,7 +58,9 @@ func main() {
 				vec3.UnitX.Scaled(150),
 				vec3.UnitZ.Scaled(150),
 			)
-		ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, groundMaterial).N("Ground")
+		ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, 36)
+		ground.Material = groundMaterial
+		ground.Name = "Ground"
 
 		// Gopher
 		gopher := obj.NewGopher(50)
@@ -82,8 +84,7 @@ func main() {
 
 		scn := scene.NewSceneNode().
 			S(environmentSphere).
-			D(ground).
-			FS(gopher, lampPost, keroseneLamp)
+			FS(ground, gopher, lampPost, keroseneLamp)
 
 		fi := frameIndex
 		if amountFrames == 1 {

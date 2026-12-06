@@ -24,7 +24,7 @@ const (
 	imageHeight   = 600
 	magnification = 1.5
 
-	amountSamples = 1024 * 24
+	amountSamples = 1024 // * 24
 
 	apertureSize = 0.2
 
@@ -82,6 +82,7 @@ func main() {
 	//wall.Material = scene.NewMaterial().PP("textures/wallpaper/RoseGarden_Image_Tile_Item_7464.jpg", &vec3.T{0, 0, 0}, vec3.T{100, 0, 0}, vec3.T{0, 50, 0})
 
 	keroseneLamp := obj.NewKeroseneLamp2(40, keroseneLampEmission, 1.0)
+	keroseneLamp.GetFirstObjectByName("flame").CreateNEEBoundingSphere()
 	keroseneLamp.RotateY(&vec3.Zero, util.DegToRad(-90))
 	keroseneLamp.Translate(&vec3.T{20, tableBoard.Bounds.Ymax, -20})
 

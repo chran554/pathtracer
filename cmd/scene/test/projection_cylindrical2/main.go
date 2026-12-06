@@ -42,9 +42,11 @@ func main() {
 			vec3.UnitX.Scaled(200),
 			vec3.UnitZ.Scaled(200),
 		)
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, cylinderRadius*3, groundMaterial).N("Ground")
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, cylinderRadius*3, 36)
+	ground.Material = groundMaterial
+	ground.Name = "Ground"
 
-	scn := scene.NewSceneNode().D(ground).FS(cylinder)
+	scn := scene.NewSceneNode().FS(ground, cylinder)
 
 	cameraOrigin := vec3.T{0, cylinderRadius * 2, -cylinderRadius * 3}
 	focusPoint := vec3.T{0, cylinderRadius / 2, 0}

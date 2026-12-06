@@ -49,9 +49,9 @@ func TestMaterialAlphaTransmission(t *testing.T) {
 
 func assertDiscTransmission(t *testing.T, material *scene.Material, draw float64, want *color.Color) {
 	t.Helper()
-	scn := scene.NewSceneNode().D(
-		scene.NewDisc(&vec3.Zero, &vec3.UnitZ, 1, material),
-		scene.NewDisc(&vec3.T{0, 0, -1}, &vec3.UnitZ, 1, scene.NewMaterial().E(color.White, 1, true)),
+	scn := scene.NewSceneNode().FS(
+		testDisc(&vec3.Zero, &vec3.UnitZ, 1, material),
+		testDisc(&vec3.T{0, 0, -1}, &vec3.UnitZ, 1, scene.NewMaterial().E(color.White, 1, true)),
 	)
 	ray := &scene.Ray{Origin: &vec3.UnitZ, Heading: &vec3.T{0, 0, -1}}
 	camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}
@@ -104,8 +104,9 @@ func TestFacetUVTransmission(t *testing.T) {
 				Texture:     texture,
 				Coordinates: []*vec2.T{{0, 0}, {1, 0}, {0.5, 1}},
 			}}
-			scn := scene.NewSceneNode().FS(plane).D(
-				scene.NewDisc(&vec3.T{0, 0, -1}, &vec3.UnitZ, 10, scene.NewMaterial().E(color.White, 1, true)),
+			scn := scene.NewSceneNode().FS(
+				plane,
+				testDisc(&vec3.T{0, 0, -1}, &vec3.UnitZ, 10, scene.NewMaterial().E(color.White, 1, true)),
 			)
 			camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}
 			for _, hit := range []struct {
@@ -179,8 +180,8 @@ func TestTraceRoughGlassSphere(t *testing.T) {
 	exit, _ := dielectricTestReference(0, 30, 1.5, 1)
 	target := exit.Added(&vec3.T{0, 0, -1 - epsilonDistance})
 	scn := &scene.SceneNode{
-		Spheres: []*scene.Sphere{scene.NewSphere(&vec3.T{}, 1, glass)},
-		Discs:   []*scene.Disc{scene.NewDisc(&target, &vec3.UnitZ, 0.001, scene.NewMaterial().E(color.White, 1, true))},
+		Spheres:         []*scene.Sphere{scene.NewSphere(&vec3.T{}, 1, glass)},
+		FacetStructures: []*scene.FacetStructure{testDisc(&target, &vec3.UnitZ, 0.001, scene.NewMaterial().E(color.White, 1, true))},
 	}
 
 	// Each hit chooses glass, samples a height, scatters at a facet, then escapes.

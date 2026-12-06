@@ -47,14 +47,15 @@ func main() {
 	// Ground
 	groundProjection := scene.NewParallelImageProjection(scene.NewTextureReferenceOrPanic("textures/ground/grass_short.png", scene.TextureTypeAlbedo), &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(80/2), vec3.UnitZ.Scaled(50/2))
 	groundMaterial := scene.NewMaterial().N("Ground material").P(groundProjection)
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, groundMaterial).N("Ground")
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, 36)
+	ground.Material = groundMaterial
+	ground.Name = "Ground"
 
 	animation := scene.NewAnimation(animationName, imageWidth, imageHeight, magnification, false, false)
 
 	scn := scene.NewSceneNode().
 		S(environmentSphere).
-		D(ground).
-		FS(castle)
+		FS(ground, castle)
 
 	for frameIndex := animationStartIndex; frameIndex < amountAnimationFrames; frameIndex++ {
 		animationProgress := float64(frameIndex) / float64(amountAnimationFrames)

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"pathtracer/internal/pkg/util"
-	"strings"
 
 	"github.com/ungerik/go3d/float64/mat3"
 	"github.com/ungerik/go3d/float64/quaternion"
@@ -12,11 +11,12 @@ import (
 )
 
 type FacetStructure struct {
-	Name             string
-	SubstructureName string
-	Material         *Material
-	Facets           []*Facet
-	FacetStructures  []*FacetStructure
+	Name              string
+	SubstructureName  string
+	Material          *Material
+	Facets            []*Facet
+	FacetStructures   []*FacetStructure
+	NEEBoundingSphere *NEEBoundingSphere // NEEBoundingSphere optionally guides next-event estimation toward this sphere. A zero radius disables it.
 
 	IgnoreBounds bool
 	Bounds       *Bounds // Calculated attribute. See UpdateBounds(). Derived from all vertices in all sub facets recursively.
@@ -215,16 +215,14 @@ func (fs *FacetStructure) RotateAxis(rotationOrigin *vec3.T, axis *vec3.T, angle
 }
 
 func (fs *FacetStructure) rotateByQuaternion(rotationOrigin *vec3.T, q quaternion.T, rotatedPoints map[*vec3.T]struct{}, rotatedNormals map[*vec3.T]struct{}, rotatedVertexNormals map[*vec3.T]struct{}, rotatedVertexTangents map[*vec3.T]struct{}, rotatedImageProjections map[*ImageProjection]struct{}) {
+	if bound := fs.NEEBoundingSphere; bound != nil {
+		rotatePointByQuaternion(bound.Origin, rotationOrigin, q, rotatedPoints)
+	}
+
 	if fs.Material != nil {
 		for _, projection := range fs.Material.Projections {
 			if _, ok := rotatedImageProjections[projection]; !ok {
-				if _, ok := rotatedPoints[projection.Origin]; !ok {
-					projection.Origin.Sub(rotationOrigin)
-					q.RotateVec3(projection.Origin)
-					projection.Origin.Add(rotationOrigin)
-
-					rotatedPoints[projection.Origin] = struct{}{}
-				}
+				rotatePointByQuaternion(projection.Origin, rotationOrigin, q, rotatedPoints)
 
 				if _, ok := rotatedPoints[projection.U]; !ok {
 					q.RotateVec3(projection.U)
@@ -253,18 +251,14 @@ func (fs *FacetStructure) rotateByQuaternion(rotationOrigin *vec3.T, q quaternio
 }
 
 func (fs *FacetStructure) rotate(rotationOrigin *vec3.T, rotationMatrix mat3.T, rotatedPoints map[*vec3.T]struct{}, rotatedNormals map[*vec3.T]struct{}, rotatedVertexNormals map[*vec3.T]struct{}, rotatedVertexTangents map[*vec3.T]struct{}, rotatedImageProjections map[*ImageProjection]struct{}) {
+	if bound := fs.NEEBoundingSphere; bound != nil {
+		rotatePoint(bound.Origin, rotationOrigin, rotationMatrix, rotatedPoints)
+	}
+
 	if fs.Material != nil {
 		for _, projection := range fs.Material.Projections {
 			if _, ok := rotatedImageProjections[projection]; !ok {
-				projection.Origin.Sub(rotationOrigin)
-				projection.Origin[2] *= -1
-				rotatedVertex := rotationMatrix.MulVec3(projection.Origin)
-				rotatedVertex[2] *= -1
-				rotatedVertex.Add(rotationOrigin)
-
-				projection.Origin[0] = rotatedVertex[0]
-				projection.Origin[1] = rotatedVertex[1]
-				projection.Origin[2] = rotatedVertex[2]
+				rotatePoint(projection.Origin, rotationOrigin, rotationMatrix, rotatedPoints)
 
 				projection.U[2] *= -1
 				rotatedU := rotationMatrix.MulVec3(projection.U)
@@ -307,6 +301,8 @@ func (fs *FacetStructure) Translate(translation *vec3.T) {
 }
 
 func (fs *FacetStructure) translate(translation *vec3.T, translatedPoints map[*vec3.T]struct{}, translatedImageProjections map[*ImageProjection]struct{}) {
+	fs.NEEBoundingSphere.translate(translation, translatedPoints)
+
 	// Translate image projection (i.e. image projection origin)
 	if fs.Material != nil {
 		for _, projection := range fs.Material.Projections {
@@ -348,7 +344,8 @@ func (fs *FacetStructure) Scale(scaleOrigin *vec3.T, scale *vec3.T) {
 	scaledNormals := make(map[*vec3.T]struct{})
 	scaledTangents := make(map[*vec3.T]struct{})
 	scaledImageProjections := make(map[*ImageProjection]struct{})
-	fs.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+	scaledBounds := make(map[*NEEBoundingSphere]struct{})
+	fs.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 
 	fs.UpdateBounds()
 }
@@ -358,7 +355,8 @@ func (fs *FacetStructure) FlipX(flipOrigin *vec3.T) {
 	scaledNormals := make(map[*vec3.T]struct{})
 	scaledTangents := make(map[*vec3.T]struct{})
 	scaledImageProjections := make(map[*ImageProjection]struct{})
-	fs.scale(flipOrigin, &vec3.T{-1, 1, 1}, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+	scaledBounds := make(map[*NEEBoundingSphere]struct{})
+	fs.scale(flipOrigin, &vec3.T{-1, 1, 1}, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 
 	fs.UpdateBounds()
 }
@@ -368,7 +366,8 @@ func (fs *FacetStructure) FlipY(flipOrigin *vec3.T) {
 	scaledNormals := make(map[*vec3.T]struct{})
 	scaledTangents := make(map[*vec3.T]struct{})
 	scaledImageProjections := make(map[*ImageProjection]struct{})
-	fs.scale(flipOrigin, &vec3.T{1, -1, 1}, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+	scaledBounds := make(map[*NEEBoundingSphere]struct{})
+	fs.scale(flipOrigin, &vec3.T{1, -1, 1}, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 
 	fs.UpdateBounds()
 }
@@ -378,16 +377,19 @@ func (fs *FacetStructure) FlipZ(flipOrigin *vec3.T) {
 	scaledNormals := make(map[*vec3.T]struct{})
 	scaledTangents := make(map[*vec3.T]struct{})
 	scaledImageProjections := make(map[*ImageProjection]struct{})
-	fs.scale(flipOrigin, &vec3.T{1, 1, -1}, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+	scaledBounds := make(map[*NEEBoundingSphere]struct{})
+	fs.scale(flipOrigin, &vec3.T{1, 1, -1}, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 
 	fs.UpdateBounds()
 }
 
-func (fs *FacetStructure) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints map[*vec3.T]struct{}, scaledNormals map[*vec3.T]struct{}, scaledTangents map[*vec3.T]struct{}, scaledImageProjections map[*ImageProjection]struct{}) {
+func (fs *FacetStructure) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints map[*vec3.T]struct{}, scaledNormals map[*vec3.T]struct{}, scaledTangents map[*vec3.T]struct{}, scaledImageProjections map[*ImageProjection]struct{}, scaledBounds map[*NEEBoundingSphere]struct{}) {
+	fs.NEEBoundingSphere.scale(scaleOrigin, scale, scaledPoints, scaledBounds)
+
 	if fs.Material != nil {
 		for _, projection := range fs.Material.Projections {
 			if _, ok := scaledImageProjections[projection]; !ok {
-				projection.Origin.Sub(scaleOrigin).Mul(scale).Add(scaleOrigin)
+				scalePoint(projection.Origin, scaleOrigin, scale, scaledPoints)
 				projection.U.Mul(scale)
 				projection.V.Mul(scale)
 
@@ -402,7 +404,7 @@ func (fs *FacetStructure) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints
 
 	if len(fs.FacetStructures) > 0 {
 		for _, facetStructure := range fs.FacetStructures {
-			facetStructure.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+			facetStructure.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 		}
 	}
 }
@@ -739,22 +741,6 @@ func (fs *FacetStructure) SubdivideFacetStructure(maxFacets int, level int) {
 	}
 }
 
-func logSubdivision(subFacetStructures []*FacetStructure, level int, fs *FacetStructure) {
-	// TODO Remove
-	builder := strings.Builder{}
-	for _, subFacetStructure := range subFacetStructures {
-		if subFacetStructure == nil {
-			continue
-		}
-
-		if builder.Len() > 0 {
-			builder.WriteString(", ")
-		}
-		builder.WriteString(fmt.Sprintf("%d", len(subFacetStructure.Facets)))
-	}
-	fmt.Printf("level: %d, structures:%d, facets:%d --> %s\n", level, len(fs.FacetStructures), len(fs.Facets), builder.String())
-}
-
 // UpdateVertexNormals updates vertex normals with an average normal of all facets sharing that vertex.
 func (fs *FacetStructure) UpdateVertexNormals(keepExistingVertexNormals bool) {
 	fs.UpdateVertexNormalsWithThreshold(keepExistingVertexNormals, 180)
@@ -926,41 +912,29 @@ func (fs *FacetStructure) StructureNames() string {
 	return fs.Name + "::" + fs.SubstructureName + "::" + materialName
 }
 
-//connectedFacetGroups groups a bunch of unordered facets into set of facets that are connected.
-/*func connectedFacetGroups(facets []*Facet) [][]*Facet {
-	var connectedFacets map[*Facet][]*Facet // connectedFacets is a mapping from each facet to a group of directly connected facets
+func (fs *FacetStructure) CreateNEEBoundingSphere() {
+	fs.UpdateBounds()
 
-	// find directly connected facets to each facet
-	for _, keyFacet := range facets {
-		connectedFacets[keyFacet] = make([]*Facet, 0)
-		for _, testFacet := range facets {
-			if (testFacet != keyFacet) && areTrianglesEdgeConnected(testFacet, keyFacet) {
-				connectedFacets[keyFacet] = append(connectedFacets[keyFacet], testFacet)
+	bounds := fs.Bounds
+	center := bounds.Center()
+
+	longestVertexSqrDistance := -1.0
+	for _, facet := range fs.getFacets() {
+		for _, facetVertex := range facet.Vertices {
+			vertexSqrDistance := vec3.SquareDistance(facetVertex, center)
+			if vertexSqrDistance > longestVertexSqrDistance {
+				longestVertexSqrDistance = vertexSqrDistance
 			}
 		}
 	}
 
-	return orderedFacets
-}
-*/
-// areTrianglesEdgeConnected return if two facets are "connected" by a common edge (side).
-func areTrianglesEdgeConnected(facet1, facet2 *Facet) bool {
-	// A facet is connected to another facet if they share a common edge.
-	// They share a common edge if they share two vertices.
-	// The vertices must, in this implementation, be equal by reference not only by value
-	// (as equal by value is still considered two different vertices).
-
-	var facet2VertexSet map[*vec3.T]struct{}
-	for _, vertex := range facet2.Vertices {
-		facet2VertexSet[vertex] = struct{}{}
+	if longestVertexSqrDistance <= 0.0 {
+		fs.NEEBoundingSphere = nil
+		return
 	}
 
-	amountCommonVertices := 0
-	for _, vertex := range facet1.Vertices {
-		if _, ok := facet2VertexSet[vertex]; ok {
-			amountCommonVertices++
-		}
+	fs.NEEBoundingSphere = &NEEBoundingSphere{
+		Origin: center,
+		Radius: math.Sqrt(longestVertexSqrDistance),
 	}
-
-	return amountCommonVertices >= 2
 }

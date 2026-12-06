@@ -29,7 +29,9 @@ func main() {
 	groundMaterial := scene.NewMaterial().
 		C(color.White.Copy().Multiply(0.2)).
 		PP(groundTexture, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(150), vec3.UnitZ.Scaled(150))
-	ground := &scene.Disc{Name: "ground", Origin: &vec3.T{0, 0, 0}, Normal: &vec3.UnitY, Radius: 5000.0, Material: groundMaterial}
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, 5000.0, 36)
+	ground.Material = groundMaterial
+	ground.Name = "ground"
 
 	// Object
 	object := obj.NewPokemonTangela(200.0)
@@ -40,8 +42,7 @@ func main() {
 
 	scn := scene.NewSceneNode().
 		S(light).
-		D(ground).
-		FS(object)
+		FS(ground, object)
 
 	animation := scene.NewAnimation(animationName, imageWidth, imageHeight, magnification, false, false)
 

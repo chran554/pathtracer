@@ -52,9 +52,11 @@ func main() {
 	left, right := vec3.T{-5.75, 0, 0}, vec3.T{5.75, 0, 0}
 	front := vec3.UnitZ.Inverted()
 
-	disc := scene.NewDisc(&left, &front, radius, materialFor("thin glass", &left, false)).N("thin disc")
+	disc := obj.NewDiscFacetStructure(&left, &front, radius, 36)
+	disc.Material = materialFor("thin glass", &left, false)
+	disc.Name = "thin disc"
 	sphere := scene.NewSphere(&right, radius, materialFor("solid glass", &right, true)).N("solid sphere")
-	scn := scene.NewSceneNode().D(disc).S(sphere, environment).FS(lamp)
+	scn := scene.NewSceneNode().FS(disc, lamp).S(sphere, environment)
 
 	camera := scene.NewCamera(&vec3.T{0, 0, -70}, &vec3.Zero, amountSamples, magnification).V(800).D(6)
 	animation.AddFrame(scene.NewFrame(animationName, -1, camera, scn))

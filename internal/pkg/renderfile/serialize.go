@@ -212,11 +212,6 @@ func (s *serializer) serializeCamera(camera *scene.Camera) (*Camera, error) {
 }
 
 func (s *serializer) serializeSceneNode(sceneNode *scene.SceneNode) (*SceneNode, error) {
-	serializedDiscs, err := s.serializeDiscs(sceneNode.Discs)
-	if err != nil {
-		return nil, err
-	}
-
 	serializedSceneNodes, err := s.serializeSceneNodes(sceneNode.ChildNodes)
 	if err != nil {
 		return nil, err
@@ -233,10 +228,10 @@ func (s *serializer) serializeSceneNode(sceneNode *scene.SceneNode) (*SceneNode,
 	}
 
 	return &SceneNode{
-		Spheres:         serializedSpheres,
-		Discs:           serializedDiscs,
-		ChildNodes:      serializedSceneNodes,
-		FacetStructures: serializedFacetStructures,
+		NEEBoundingSphere: s.serializeNEEBoundingSphere(sceneNode.NEEBoundingSphere),
+		Spheres:           serializedSpheres,
+		ChildNodes:        serializedSceneNodes,
+		FacetStructures:   serializedFacetStructures,
 	}, nil
 }
 
@@ -283,13 +278,21 @@ func (s *serializer) serializeFacetStructure(facetStructure *scene.FacetStructur
 	}
 
 	return &FacetStructure{
-		Name:             facetStructure.Name,
-		SubstructureName: facetStructure.SubstructureName,
-		Material:         materialIndex,
-		Facets:           serializedFacets,
-		FacetStructures:  serializedFacetStructures,
-		IgnoreBounds:     facetStructure.IgnoreBounds,
+		NEEBoundingSphere: s.serializeNEEBoundingSphere(facetStructure.NEEBoundingSphere),
+		Name:              facetStructure.Name,
+		SubstructureName:  facetStructure.SubstructureName,
+		Material:          materialIndex,
+		Facets:            serializedFacets,
+		FacetStructures:   serializedFacetStructures,
+		IgnoreBounds:      facetStructure.IgnoreBounds,
 	}, nil
+}
+
+func (s *serializer) serializeNEEBoundingSphere(sphere *scene.NEEBoundingSphere) *NEEBoundingSphere {
+	if sphere == nil {
+		return nil
+	}
+	return &NEEBoundingSphere{Origin: s.vectorIndex(sphere.Origin), Radius: sphere.Radius}
 }
 
 func (s *serializer) serializeFacets(facets []*scene.Facet) ([]*Facet, error) {
@@ -347,33 +350,6 @@ func (s *serializer) serializeFacetTexture(facetTexture *scene.FacetTexture) (*F
 	}, nil
 }
 
-/*
-	func (s *serializer) serializeTexture(texture *scene.Texture) (*Texture, error) {
-		if texture == nil {
-			return nil, nil
-		}
-
-		imageResourceIndex := ResourceIndex(0)
-		textureStrength := 0.0
-		textureType := scene.TextureType("")
-
-		var err error
-		if texture.Image != nil {
-			imageResourceIndex, err = s.fileResourceIndex(texture.Image)
-			if err != nil {
-				return nil, err
-			}
-		}
-		textureStrength = texture.Strength
-		textureType = texture.Type
-
-		return &Texture{
-			ImageResourceIndex: imageResourceIndex,
-			Type:               textureType.String(),
-			Strength:           textureStrength,
-		}, nil
-	}
-*/
 func (s *serializer) serializeSpheres(spheres []*scene.Sphere) ([]*Sphere, error) {
 	var serializedSpheres []*Sphere
 	for _, sphere := range spheres {
@@ -397,33 +373,6 @@ func (s *serializer) serializeSphere(sphere *scene.Sphere) (*Sphere, error) {
 		Name:     sphere.Name,
 		Origin:   s.vectorIndex(sphere.Origin),
 		Radius:   sphere.Radius,
-		Material: materialIndex,
-	}, nil
-}
-
-func (s *serializer) serializeDiscs(discs []*scene.Disc) ([]*Disc, error) {
-	var serializedDiscs []*Disc
-	for _, disc := range discs {
-		serializedDisc, err := s.serializeDisc(disc)
-		if err != nil {
-			return nil, err
-		}
-		serializedDiscs = append(serializedDiscs, serializedDisc)
-	}
-	return serializedDiscs, nil
-}
-
-func (s *serializer) serializeDisc(disc *scene.Disc) (*Disc, error) {
-	materialIndex, err := s.materialIndex(disc.Material)
-	if err != nil {
-		return nil, err
-	}
-
-	return &Disc{
-		Name:     disc.Name,
-		Origin:   s.vectorIndex(disc.Origin),
-		Normal:   s.vectorIndex(disc.Normal),
-		Radius:   disc.Radius,
 		Material: materialIndex,
 	}, nil
 }

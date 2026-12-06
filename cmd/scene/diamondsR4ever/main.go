@@ -6,6 +6,7 @@ import (
 	dmd "pathtracer/cmd/obj/diamond/pkg/diamond"
 	"pathtracer/internal/pkg/color"
 	"pathtracer/internal/pkg/fileformat/wavefront"
+	"pathtracer/internal/pkg/obj"
 	"pathtracer/internal/pkg/renderfile"
 	"pathtracer/internal/pkg/scene"
 	"pathtracer/internal/pkg/util"
@@ -69,7 +70,9 @@ func main() {
 	floorMaterial := scene.NewMaterial().
 		M(0, 0.05).
 		PP(floorTexture, &vec3.T{0, 0, 0}, vec3.T{roomScale * 1.5 * 2, 0, 0}, vec3.T{0, 0, roomScale * 1.5 * 2})
-	floor := scene.NewDisc(&vec3.T{0, diamond.Bounds.Ymin, 0}, &vec3.T{0, 1, 0}, roomScale*1.5, floorMaterial).N("Floor")
+	floor := obj.NewDiscFacetStructure(&vec3.T{0, diamond.Bounds.Ymin, 0}, &vec3.T{0, 1, 0}, roomScale*1.5, 36)
+	floor.Material = floorMaterial
+	floor.Name = "Floor"
 
 	for animationFrameIndex := range amountAnimationFrames {
 		animationProgress := float64(animationFrameIndex+frameIndexOffset) / float64(amountAnimationFrames)
@@ -82,8 +85,7 @@ func main() {
 
 		scn := scene.NewSceneNode().
 			S(lamp1, lamp2, environmentSphere).
-			D(floor).
-			FS(diamond)
+			FS(floor, diamond)
 
 		camera := scene.NewCamera(cameraOrigin, focusPoint, amountSamples, magnification).
 			V(viewPlaneDistance).

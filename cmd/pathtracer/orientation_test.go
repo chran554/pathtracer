@@ -36,8 +36,8 @@ func TestOrientSurfaceNormals(t *testing.T) {
 			vec3.T{0.8, 0, -0.6}, vec3.T{0, 0, 1}, vec3.T{0, 0, 1}, true,
 		},
 		{
-			"back disc with preflipped normal",
-			IntersectionInformation{normalAtIntersection: &vec3.T{0, 0, -1}, intersectedDisc: &scene.Disc{Normal: &vec3.T{0, 0, 1}}},
+			"back facet with preflipped normal",
+			IntersectionInformation{normalAtIntersection: &vec3.T{0, 0, -1}, intersectedFacet: &scene.Facet{Normal: &vec3.T{0, 0, 1}}},
 			vec3.T{0, 0, 1}, vec3.T{0, 0, -1}, vec3.T{0, 0, -1}, false,
 		},
 		{
@@ -95,8 +95,10 @@ func TestSurfaceHeadingFallback(t *testing.T) {
 func TestTracePathReflectionFallback(t *testing.T) {
 	material := normalMappedTestMaterial(vec3.T{0.96, 0, 0.28}).M(1, 0)
 	scn := &scene.SceneNode{
-		FacetStructures: []*scene.FacetStructure{orientationTestPlane(material)},
-		Discs:           []*scene.Disc{scene.NewDisc(&vec3.T{-1.5, 0, 1}, &vec3.T{0, 0, 1}, 0.005, scene.NewMaterial().E(color.White, 1, true))},
+		FacetStructures: []*scene.FacetStructure{
+			orientationTestPlane(material),
+			testDisc(&vec3.T{-1.5, 0, 1}, &vec3.T{0, 0, 1}, 0.005, scene.NewMaterial().E(color.White, 1, true)),
+		},
 	}
 	camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}
 	ray := &scene.Ray{Origin: &vec3.T{0, 0, 1}, Heading: &vec3.T{-0.6, 0, -0.8}}
@@ -145,10 +147,10 @@ func TestTracePathSurfaceSides(t *testing.T) {
 						material.SolidObject = solid
 						red, green := color.NewColor(1, 0, 0), color.NewColor(0, 1, 0)
 						scn := &scene.SceneNode{
-							FacetStructures: []*scene.FacetStructure{orientationTestPlane(material)},
-							Discs: []*scene.Disc{
-								scene.NewDisc(&vec3.T{0, 0, 2}, &vec3.T{0, 0, 1}, 1e12, scene.NewMaterial().E(red, 1, true)),
-								scene.NewDisc(&vec3.T{0, 0, -2}, &vec3.T{0, 0, 1}, 1e12, scene.NewMaterial().E(green, 1, true)),
+							FacetStructures: []*scene.FacetStructure{
+								orientationTestPlane(material),
+								testDisc(&vec3.T{0, 0, 2}, &vec3.T{0, 0, 1}, 1e12, scene.NewMaterial().E(red, 1, true)),
+								testDisc(&vec3.T{0, 0, -2}, &vec3.T{0, 0, 1}, 1e12, scene.NewMaterial().E(green, 1, true)),
 							},
 						}
 						ray := &scene.Ray{Origin: &vec3.T{0, 0, 1}, Heading: &vec3.T{0, 0, -1}}
@@ -208,8 +210,10 @@ func TestTracePathRefractionOrientation(t *testing.T) {
 			hitX := -tt.origin[2] / tt.heading[2] * tt.heading[0]
 			target := vec3.T{hitX + tt.targetZ/tt.want[2]*tt.want[0], 0, tt.targetZ}
 			scn := &scene.SceneNode{
-				FacetStructures: []*scene.FacetStructure{orientationTestPlane(glass)},
-				Discs:           []*scene.Disc{scene.NewDisc(&target, &vec3.T{0, 0, 1}, 0.005, scene.NewMaterial().E(color.White, 1, true))},
+				FacetStructures: []*scene.FacetStructure{
+					orientationTestPlane(glass),
+					testDisc(&target, &vec3.T{0, 0, 1}, 0.005, scene.NewMaterial().E(color.White, 1, true)),
+				},
 			}
 			camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}
 			got := traceTransmissionPath(&scene.Ray{Origin: &tt.origin, Heading: &tt.heading}, camera, scn, 0, contexts)

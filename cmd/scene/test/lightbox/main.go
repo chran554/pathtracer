@@ -46,7 +46,9 @@ func main() {
 
 	// Ground
 	groundMaterial := scene.NewMaterial().N("Ground material").PP(textureSoilCracked, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(150), vec3.UnitZ.Scaled(150))
-	ground := scene.NewDisc(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, groundMaterial).N("Ground")
+	ground := obj.NewDiscFacetStructure(&vec3.T{0, 0, 0}, &vec3.UnitY, environmentRadius, 36)
+	ground.Material = groundMaterial
+	ground.Name = "Ground"
 
 	// Camera
 	cameraOrigin := vec3.Zero.Added(&vec3.T{0, 60, -250})
@@ -64,7 +66,7 @@ func main() {
 		lamp.RotateY(lamp.Bounds.Center(), 2*math.Pi*animationProgress)
 		lamp.RotateX(lamp.Bounds.Center(), 2*math.Pi*animationProgress*2)
 
-		scn := scene.NewSceneNode().S(skyDome).D(ground).FS(lamp)
+		scn := scene.NewSceneNode().S(skyDome).FS(ground, lamp)
 		frame := scene.NewFrame(animation.AnimationName, frameIndex, camera, scn)
 		animation.AddFrame(frame)
 	}

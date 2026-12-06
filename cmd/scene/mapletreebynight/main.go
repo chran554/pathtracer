@@ -22,9 +22,9 @@ const (
 	imageHeight   = 800
 	magnification = 1.0 // 0.5
 
-	amountSamples = 1024 * 2 // 1024 // 512
+	amountSamples = 512 // 1024 * 4 // 1024 // 512
 
-	skyDomeEmission = 0.5
+	skyDomeEmission = 0.35
 
 	maxRayDepth = 10
 
@@ -44,11 +44,6 @@ func main() {
 	textureEnv := scene.NewTextureReferenceOrPanic("textures/equirectangular/331_PDM_BG1.jpg", scene.TextureTypeAlbedo)
 	textureLeaf := floatimage.ReferenceOrPanic("textures/tree/Leaves0120_35_S_02.png")
 	textureBark := scene.NewTextureReferenceOrPanic("textures/tree/BarkDecidious0143_5_S.jpg", scene.TextureTypeAlbedo)
-
-	leafMaterial := scene.NewMaterial().
-		C(color.NewColorRGBA(1.0, 1.0, 1.0, 1.0)).
-		T(0.10, false, 1.44). // Refraction index green leaves 1.40-1.48
-		M(0, 0.85)
 
 	skydomeMaterial := scene.NewMaterial().
 		E(color.White, skyDomeEmission, true).
@@ -70,6 +65,11 @@ func main() {
 	// 	N("sun").
 	// 	E(color.KelvinTemperatureColor2(6000), 2.0, true))
 
+	leafMaterial := scene.NewMaterial().
+		C(color.White).
+		T(0.10, false, 1.44). // Refraction index green leaves 1.40-1.48
+		M(0, 0.75)
+
 	var trees []*scene.FacetStructure
 	treeCount := 3
 	for i := range treeCount {
@@ -86,7 +86,7 @@ func main() {
 
 	lamppostMaterial := scene.NewMaterial().N("lamppost").
 		C(color.NewColor(0.10, 0.20, 0.08)).
-		M(0, 0.3)
+		M(0.2, 0.3)
 
 	var lampposts []*scene.FacetStructure
 	lampPostCount := 5

@@ -29,7 +29,7 @@ func TestCameraMediaFirstSegment(t *testing.T) {
 		initial, err := frame.InitialMediumStack()
 		require.NoError(t, err)
 		ray := &scene.Ray{Origin: &vec3.T{0, 0, 2}, Heading: &vec3.T{0, 0, -1}}
-		assertTransmissionColor(t, traceCameraPath(ray, frame.Camera, frame.SceneNode, initial), want)
+		assertTransmissionColor(t, traceCameraPath(ray, frame.Camera, frame.SceneNode, initial, nil), want)
 	}
 }
 
@@ -92,7 +92,7 @@ func TestCameraMediaRefraction(t *testing.T) {
 				angle = math.Atan2(refracted[0], -refracted[2]) * 180 / math.Pi
 				transmissionProbability *= 1 - fresnel
 			}
-			frame.SceneNode.Discs = []*scene.Disc{scene.NewDisc(&position, &vec3.UnitZ, 0.01, scene.NewMaterial().E(color.White, 1, true))}
+			frame.SceneNode.FacetStructures = append(frame.SceneNode.FacetStructures, testDisc(&position, &vec3.UnitZ, 0.01, scene.NewMaterial().E(color.White, 1, true)))
 			ratio := media[0].RefractionIndex / media[len(media)-1].RefractionIndex
 			want := color.NewColor(ratio*ratio*math.Exp(-opticalDepth[0]), ratio*ratio*math.Exp(-opticalDepth[1]), ratio*ratio*math.Exp(-opticalDepth[2]))
 			ray := &scene.Ray{Origin: &vec3.T{0, 0, 1}, Heading: &heading}
@@ -103,7 +103,7 @@ func TestCameraMediaRefraction(t *testing.T) {
 			const samples = 12000
 			var total [3]float64
 			for range samples {
-				radiance := traceCameraPath(ray, camera, frame.SceneNode, initial)
+				radiance := traceCameraPath(ray, camera, frame.SceneNode, initial, nil)
 				for channel, value := range [3]float32{radiance.R, radiance.G, radiance.B} {
 					total[channel] += float64(value)
 				}
@@ -121,16 +121,17 @@ func TestCameraMediaTotalInternalReflection(t *testing.T) {
 	frame := &scene.Frame{
 		Camera: &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1, InitialMedia: []*scene.Material{glass}},
 		SceneNode: &scene.SceneNode{
-			FacetStructures: []*scene.FacetStructure{orientationTestPlane(glass)},
-			Discs: []*scene.Disc{scene.NewDisc(&vec3.T{2 * math.Sqrt(3), 0, -1}, &vec3.UnitZ, 0.01,
-				scene.NewMaterial().E(color.White, 1, true))},
+			FacetStructures: []*scene.FacetStructure{
+				orientationTestPlane(glass),
+				testDisc(&vec3.T{2 * math.Sqrt(3), 0, -1}, &vec3.UnitZ, 0.01,
+					scene.NewMaterial().E(color.White, 1, true))},
 		},
 	}
 	initial, err := frame.InitialMediumStack()
 	require.NoError(t, err)
 	ray := &scene.Ray{Origin: &vec3.T{0, 0, -1}, Heading: &vec3.T{math.Sqrt(0.75), 0, 0.5}}
 	want := color.NewColorGrey(math.Exp(-float64(glass.Absorption.R) * (4 - 2*epsilonDistance)))
-	assertTransmissionColor(t, traceCameraPath(ray, frame.Camera, frame.SceneNode, initial), want)
+	assertTransmissionColor(t, traceCameraPath(ray, frame.Camera, frame.SceneNode, initial, nil), want)
 	assert.Same(t, glass, initial[1])
 }
 
@@ -141,8 +142,8 @@ func TestCameraMediaStackIsolation(t *testing.T) {
 		WorldMedium: scene.NewMaterial().T(1, true, 1),
 		Camera:      &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 3, InitialMedia: []*scene.Material{water}},
 		SceneNode: &scene.SceneNode{
-			Spheres: []*scene.Sphere{scene.NewSphere(&vec3.T{}, 1, water), scene.NewSphere(&vec3.T{0, 0, 4}, 1, glass)},
-			Discs:   []*scene.Disc{scene.NewDisc(&vec3.T{0, 0, 6}, &vec3.UnitZ, 1, scene.NewMaterial().E(color.White, 1, true))},
+			Spheres:         []*scene.Sphere{scene.NewSphere(&vec3.T{}, 1, water), scene.NewSphere(&vec3.T{0, 0, 4}, 1, glass)},
+			FacetStructures: []*scene.FacetStructure{testDisc(&vec3.T{0, 0, 6}, &vec3.UnitZ, 1, scene.NewMaterial().E(color.White, 1, true))},
 		},
 	}
 	initial, err := frame.InitialMediumStack()
@@ -151,7 +152,7 @@ func TestCameraMediaStackIsolation(t *testing.T) {
 	trace := func() *color.Color {
 		// Exit water, enter and exit glass: the push reuses a slot formerly
 		// occupied by water. Sharing the initial slice would overwrite it.
-		return traceCameraPath(&scene.Ray{Origin: &vec3.T{}, Heading: &vec3.T{0, 0, 1}}, frame.Camera, frame.SceneNode, initial)
+		return traceCameraPath(&scene.Ray{Origin: &vec3.T{}, Heading: &vec3.T{0, 0, 1}}, frame.Camera, frame.SceneNode, initial, nil)
 	}
 	for range 2 {
 		assertTransmissionColor(t, trace(), want)
@@ -180,5 +181,5 @@ func TestCameraMediaStackIsolation(t *testing.T) {
 func TestRenderRejectsInvalidMediaBeforeWorkers(t *testing.T) {
 	frame := &scene.Frame{Filename: "bad media", Camera: &scene.Camera{InitialMedia: []*scene.Material{nil}}}
 	// Nil output/monitor are safe because invalid settings fail before rendering.
-	require.ErrorContains(t, render(frame, 2, 2, nil, nil), "camera initial medium 0")
+	require.ErrorContains(t, render(frame, 2, 2, nil, nil, nil), "camera initial medium 0")
 }

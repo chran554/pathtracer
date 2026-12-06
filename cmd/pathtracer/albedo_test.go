@@ -27,10 +27,15 @@ func TestSphereAlbedo(t *testing.T) {
 			sphere := scene.NewSphere(&vec3.T{0, 0, -1}, 1, material)
 			light := scene.NewSphere(&vec3.T{}, 100, scene.NewMaterial().E(color.White, 1, true))
 			scn := scene.NewSceneNode().S(sphere, light)
-			assertTransmissionColor(t, bounceTestTrace(scn), tc.want)
-
 			ray := &scene.Ray{Origin: &vec3.T{0, 0, 1}, Heading: &vec3.T{0, 0, -1}}
-			camera := &scene.Camera{RenderType: scene.Raycasting}
+			camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}
+			medium := scene.NewMaterial().T(1, true, 1)
+			// A half-alpha texel also enables transmission. Select the diffuse branch
+			// explicitly to measure its albedo in this one-sample assertion.
+			diffuse := tracePathSampled(ray, camera, scn, 0, []*scene.Material{medium}, func() float64 { return 0.75 })
+			assertTransmissionColor(t, diffuse, tc.want)
+
+			camera.RenderType = scene.Raycasting
 			assertTransmissionColor(t, tracePath(ray, camera, scn, 0, nil), tc.want)
 
 			material.Color.A = 0.5

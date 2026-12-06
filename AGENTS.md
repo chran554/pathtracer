@@ -24,6 +24,7 @@ The community-maintained layout guide groups executable entry points under `cmd/
 - Write a brief Go doc comment for every new exported function or method. Also document unexported functions and methods that are complex or have non-obvious parameters or return values.
 - Place the comment directly above the declaration. Start with the function or method name and describe what it does in one sentence. Omit references to callers and implementation details.
 - Describe each parameter by name on its own comment line. Include units or valid ranges when they clarify its meaning.
+- If the function is part of or implements a specific algorithm or formulae then include references to the appropriate information.  
 - Describe each return value on its own comment line. You may omit an ordinary `error` result. If a specific sentinel error requires handling, name it and state when it is returned.
 
 ### Structs and fields

@@ -6,11 +6,11 @@ import (
 )
 
 type SceneNode struct {
-	Spheres         []*Sphere
-	Discs           []*Disc
-	ChildNodes      []*SceneNode
-	FacetStructures []*FacetStructure
-	Bounds          *Bounds
+	Spheres           []*Sphere
+	ChildNodes        []*SceneNode
+	FacetStructures   []*FacetStructure
+	Bounds            *Bounds
+	NEEBoundingSphere *NEEBoundingSphere // NEEBoundingSphere optionally guides next-event estimation toward this sphere. A zero radius disables it.
 }
 
 func NewSceneNode() *SceneNode {
@@ -19,12 +19,6 @@ func NewSceneNode() *SceneNode {
 
 func (sn *SceneNode) S(spheres ...*Sphere) *SceneNode {
 	sn.Spheres = append(sn.Spheres, spheres...)
-	sn.UpdateBounds()
-	return sn
-}
-
-func (sn *SceneNode) D(discs ...*Disc) *SceneNode {
-	sn.Discs = append(sn.Discs, discs...)
 	sn.UpdateBounds()
 	return sn
 }
@@ -50,6 +44,9 @@ func (sn *SceneNode) GetAmountFacets() int {
 	for _, facetStructure := range sn.GetFacetStructures() {
 		amount += facetStructure.GetAmountFacets()
 	}
+	for _, child := range sn.GetChildNodes() {
+		amount += child.GetAmountFacets()
+	}
 	return amount
 }
 
@@ -65,21 +62,8 @@ func (sn *SceneNode) GetAmountSpheres() int {
 	return amountSpheres
 }
 
-func (sn *SceneNode) GetDiscs() []*Disc {
-	return sn.Discs
-}
-
-func (sn *SceneNode) GetAmountDiscs() int {
-	amountDiscs := len(sn.Discs)
-	for _, node := range sn.GetChildNodes() {
-		amountDiscs += node.GetAmountDiscs()
-	}
-	return amountDiscs
-}
-
 func (sn *SceneNode) Clear() {
 	sn.Spheres = nil
-	sn.Discs = nil
 
 	for _, node := range sn.GetChildNodes() {
 		node.Clear()
@@ -105,10 +89,6 @@ func (sn *SceneNode) UpdateBounds() *Bounds {
 		bounds.AddBounds(sphere.Bounds())
 	}
 
-	for _, disc := range sn.GetDiscs() {
-		bounds.AddBounds(disc.Bounds)
-	}
-
 	for _, facetStructure := range sn.GetFacetStructures() {
 		bounds.AddBounds(facetStructure.UpdateBounds())
 	}
@@ -130,26 +110,25 @@ func (sn *SceneNode) Scale(scaleOrigin *vec3.T, scale *vec3.T) {
 	scaledNormals := make(map[*vec3.T]struct{})
 	scaledTangents := make(map[*vec3.T]struct{})
 	scaledImageProjections := make(map[*ImageProjection]struct{})
+	scaledBounds := make(map[*NEEBoundingSphere]struct{})
 
-	sn.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+	sn.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 	sn.UpdateBounds()
 }
 
-func (sn *SceneNode) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints map[*vec3.T]struct{}, scaledNormals map[*vec3.T]struct{}, scaledTangents map[*vec3.T]struct{}, scaledImageProjections map[*ImageProjection]struct{}) {
+func (sn *SceneNode) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints map[*vec3.T]struct{}, scaledNormals map[*vec3.T]struct{}, scaledTangents map[*vec3.T]struct{}, scaledImageProjections map[*ImageProjection]struct{}, scaledBounds map[*NEEBoundingSphere]struct{}) {
+	sn.NEEBoundingSphere.scale(scaleOrigin, scale, scaledPoints, scaledBounds)
+
 	for _, sphere := range sn.GetSpheres() {
 		sphere.scale(scaleOrigin, scale, scaledPoints, scaledImageProjections)
 	}
 
-	for _, disc := range sn.GetDiscs() {
-		disc.scale(scaleOrigin, scale, scaledPoints, scaledImageProjections)
-	}
-
 	for _, facetStructure := range sn.GetFacetStructures() {
-		facetStructure.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+		facetStructure.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 	}
 
 	for _, childNode := range sn.GetChildNodes() {
-		childNode.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections)
+		childNode.scale(scaleOrigin, scale, scaledPoints, scaledNormals, scaledTangents, scaledImageProjections, scaledBounds)
 	}
 }
 
@@ -162,12 +141,10 @@ func (sn *SceneNode) Translate(translation *vec3.T) {
 }
 
 func (sn *SceneNode) translate(translation *vec3.T, translatedPoints map[*vec3.T]struct{}, translatedImageProjections map[*ImageProjection]struct{}) {
+	sn.NEEBoundingSphere.translate(translation, translatedPoints)
+
 	for _, sphere := range sn.GetSpheres() {
 		sphere.translate(translation, translatedPoints, translatedImageProjections)
-	}
-
-	for _, disc := range sn.GetDiscs() {
-		disc.translate(translation, translatedPoints, translatedImageProjections)
 	}
 
 	for _, facetStructure := range sn.GetFacetStructures() {
@@ -222,12 +199,12 @@ func (sn *SceneNode) RotateZ(rotationOrigin *vec3.T, angle float64) {
 }
 
 func (sn *SceneNode) rotate(rotationOrigin *vec3.T, rotationMatrix mat3.T, rotatedPoints map[*vec3.T]struct{}, rotatedNormals map[*vec3.T]struct{}, rotatedVertexNormals map[*vec3.T]struct{}, rotatedVertexTangents map[*vec3.T]struct{}, rotatedImageProjections map[*ImageProjection]struct{}) {
-	for _, sphere := range sn.GetSpheres() {
-		sphere.rotate(rotationOrigin, rotationMatrix, rotatedPoints, rotatedImageProjections)
+	if bound := sn.NEEBoundingSphere; bound != nil {
+		rotatePoint(bound.Origin, rotationOrigin, rotationMatrix, rotatedPoints)
 	}
 
-	for _, disc := range sn.GetDiscs() {
-		disc.rotate(rotationOrigin, rotationMatrix)
+	for _, sphere := range sn.GetSpheres() {
+		sphere.rotate(rotationOrigin, rotationMatrix, rotatedPoints, rotatedImageProjections)
 	}
 
 	for _, facetStructure := range sn.GetFacetStructures() {

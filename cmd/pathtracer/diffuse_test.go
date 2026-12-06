@@ -60,9 +60,11 @@ func TestTracePathDiffuseNormals(test *testing.T) {
 				rayHeading.Invert()
 			}
 			sceneNode := &scene.SceneNode{
-				FacetStructures: []*scene.FacetStructure{plane},
-				Discs: []*scene.Disc{scene.NewDisc(&vec3.T{0, 0, lightPositionZ}, &vec3.UnitZ, 1e12,
-					scene.NewMaterial().E(color.White, 1, true))},
+				FacetStructures: []*scene.FacetStructure{
+					plane,
+					testDisc(&vec3.T{0, 0, lightPositionZ}, &vec3.UnitZ, 1e12,
+						scene.NewMaterial().E(color.White, 1, true)),
+				},
 			}
 			camera := &scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: 1}
 			mediumStack := []*scene.Material{scene.NewMaterial()}

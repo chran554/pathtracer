@@ -80,8 +80,10 @@ func TestTracePathSmoothGlass(test *testing.T) {
 				lightPosition := expectedHeading.Scaled(2)
 
 				sceneNode := &scene.SceneNode{
-					FacetStructures: []*scene.FacetStructure{plane},
-					Discs:           []*scene.Disc{scene.NewDisc(&lightPosition, &expectedHeading, 0.002, scene.NewMaterial().E(color.White, 1, true))},
+					FacetStructures: []*scene.FacetStructure{
+						plane,
+						testDisc(&lightPosition, &expectedHeading, 0.002, scene.NewMaterial().E(color.White, 1, true)),
+					},
 				}
 
 				recursionDepth := 1
@@ -89,7 +91,9 @@ func TestTracePathSmoothGlass(test *testing.T) {
 					// Exit normally after TIR. The exit's index conversion detects
 					// an incorrect pop of the glass medium during reflection.
 					exitPoint := expectedHeading.Scaled(1)
-					sceneNode.Discs = append(sceneNode.Discs, scene.NewDisc(&exitPoint, &expectedHeading, 0.2, glass))
+					exitGlass := glass.Copy()
+					exitGlass.Projections = nil // The exit surface is flat even when the first boundary is normal-mapped.
+					sceneNode.FacetStructures = append(sceneNode.FacetStructures, testDisc(&exitPoint, &expectedHeading, 0.2, exitGlass))
 					recursionDepth++
 				}
 
@@ -395,7 +399,7 @@ func TestTracePathSmoothGlassNestedMedia(test *testing.T) {
 			}
 
 			// Returning to air cancels every index-ratio factor along this path.
-			sceneNode.Discs = []*scene.Disc{scene.NewDisc(&lightPosition, &vec3.UnitZ, 0.002, scene.NewMaterial().E(color.White, 1, true))}
+			sceneNode.FacetStructures = append(sceneNode.FacetStructures, testDisc(&lightPosition, &vec3.UnitZ, 0.002, scene.NewMaterial().E(color.White, 1, true)))
 			actualRadiance := traceTransmissionPath(&scene.Ray{Origin: &rayOrigin, Heading: &incomingDirection},
 				&scene.Camera{RenderType: scene.Pathtracing, RecursionDepth: len(boundaryMaterials)}, sceneNode, 0,
 				[]*scene.Material{scene.NewMaterial().T(1, true, 1)})
@@ -436,10 +440,10 @@ func TestTracePathShadingFresnel(test *testing.T) {
 
 			// Red and green emitters identify the side reached by each scattered ray.
 			sceneNode := &scene.SceneNode{
-				FacetStructures: []*scene.FacetStructure{orientationTestPlane(glass)},
-				Discs: []*scene.Disc{
-					scene.NewDisc(&vec3.T{0, 0, 2}, &vec3.UnitZ, 1e6, scene.NewMaterial().E(color.NewColor(1, 0, 0), 1, true)),
-					scene.NewDisc(&vec3.T{0, 0, -2}, &vec3.UnitZ, 1e6, scene.NewMaterial().E(color.NewColor(0, 1, 0), 1, true)),
+				FacetStructures: []*scene.FacetStructure{
+					orientationTestPlane(glass),
+					testDisc(&vec3.T{0, 0, 2}, &vec3.UnitZ, 1e6, scene.NewMaterial().E(color.NewColor(1, 0, 0), 1, true)),
+					testDisc(&vec3.T{0, 0, -2}, &vec3.UnitZ, 1e6, scene.NewMaterial().E(color.NewColor(0, 1, 0), 1, true)),
 				},
 			}
 

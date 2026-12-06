@@ -209,16 +209,30 @@ func sampleOpaqueDielectric(roughness float64, base [3]float64, geometric, shadi
 	// The remaining probability selects diffuse scattering.
 	sample := sampleDiffuse(geometric, shading, incoming, random(), random())
 	if sample.heading == nil {
-		return surfaceSample{}
+		// The diffuse branch was selected even when its cosine sample was clipped.
+		return surfaceSample{bounce: diffuseBounce}
 	}
 
-	// Diffuse light passes through the coating on the way in and again on the way out.
-	outgoingFresnel := FresnelDielectric(vec3.Dot(shading, sample.heading), incident, transmitted)
-	weight := sample.weight * (1 - incomingFresnel) * (1 - outgoingFresnel) / (1 - specularProbability)
+	return coatedDiffuseSample(base, shading, sample.heading, incident, transmitted, incomingFresnel, specularProbability, sample.weight)
+}
+
+// coatedDiffuseSample weights a diffuse direction for transmission through the surface coating.
+// base contains the linear RGB substrate albedo.
+// shading is the unit shading normal.
+// heading is the accepted outgoing direction.
+// incident is the refractive index on the incident side.
+// transmitted is the refractive index on the substrate side.
+// incomingFresnel is the coating reflectance for the incoming direction.
+// specularProbability is the exterior glossy lobe selection probability.
+// weight accounts for the direction proposal and any multiple importance sampling.
+// The result contains the throughput conditional on choosing the diffuse lobe.
+func coatedDiffuseSample(base [3]float64, shading, heading *vec3.T, incident, transmitted, incomingFresnel, specularProbability, weight float64) surfaceSample {
+	outgoingFresnel := FresnelDielectric(vec3.Dot(shading, heading), incident, transmitted)
+	weight = weight * (1 - incomingFresnel) * (1 - outgoingFresnel) / (1 - specularProbability)
 	for channel := range base {
 		base[channel] *= weight
 	}
-	return surfaceSample{sample.heading, base, diffuseBounce}
+	return surfaceSample{heading, base, diffuseBounce}
 }
 
 // reflectionCosine reconstructs the facet incidence cosine for a mirror reflection.

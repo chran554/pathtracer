@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"pathtracer/internal/pkg/color"
+	"pathtracer/internal/pkg/obj"
 	"pathtracer/internal/pkg/renderfile"
 	"pathtracer/internal/pkg/scene"
 
@@ -38,7 +39,8 @@ func main() {
 	projectionV := vec3.T{0, 0, discRadius / 2.0}
 	projection := scene.NewParallelImageProjection(scene.NewTextureReferenceOrPanic("textures/test/uv.png", scene.TextureTypeAlbedo), &projectionOrigin, projectionU, projectionV)
 
-	texturedDisc := scene.NewDisc(&discOrigin, &vec3.T{0, 1, 0}, discRadius, scene.NewMaterial().P(projection))
+	texturedDisc := obj.NewDiscFacetStructure(&discOrigin, &vec3.T{0, 1, 0}, discRadius, 36)
+	texturedDisc.Material = scene.NewMaterial().P(projection)
 
 	sphereRadius := 5.0
 
@@ -75,7 +77,7 @@ func main() {
 	camera := scene.NewCamera(origin, focusPoint, amountSamples, magnification).A(1.0, nil)
 
 	scn := scene.NewSceneNode().
-		D(texturedDisc).
+		FS(texturedDisc).
 		S(lamp, sphere1, sphere2, sphere3, skyDome)
 
 	frame := scene.NewFrame(animationName, -1, camera, scn)

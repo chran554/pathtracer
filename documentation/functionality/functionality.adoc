@@ -26,10 +26,10 @@ Frame render time: 22h59m38.170794209s
 
 == Primitives
 
-I have implemented three types of primitives for my raytracer: triangles, spheres, and discs.
+The renderer intersects triangles and spheres.
 
-.The primitives implemented: triangles, spheres, and discs
-image::primitive_display.png[The primitives triangle, sphere, and disc]
+.The primitives implemented: triangles and spheres
+image::primitive_display.png[The primitives triangle and sphere]
 .Primitives image details
 ----
 Image size:             1600x600

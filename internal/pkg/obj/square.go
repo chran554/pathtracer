@@ -16,6 +16,11 @@ const (
 	SquareTypeXZPlane                   // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit in length from [0, 1]. Normal anti-parallel to y-axis (parallel to inverted direction of y-axis).
 )
 
+// NewSquareFacetStructure returns a facet structure containing a square with one-unit sides.
+// squareType selects the XY, YZ, or XZ coordinate plane.
+// texture is the albedo image mapped across the square, or nil for an untextured square.
+// centerOnOrigin places the center at the origin when true, spanning -0.5 to 0.5
+// along both in-plane axes. When false, one corner is at the origin and both axes span 0 to 1.
 func NewSquareFacetStructure(squareType SquareType, texture *floatimage.FloatImage, centerOnOrigin bool) *scene.FacetStructure {
 	fs := &scene.FacetStructure{Facets: NewSquare(squareType, texture)}
 	fs.UpdateBounds()
@@ -25,6 +30,10 @@ func NewSquareFacetStructure(squareType SquareType, texture *floatimage.FloatIma
 	return fs
 }
 
+// NewSquare returns two triangular facets forming a square with one-unit sides.
+// squareType selects the XY, YZ, or XZ coordinate plane. One corner is at the
+// origin, and the square spans 0 to 1 along both in-plane axes.
+// texture is the albedo image mapped across the square, or nil for an untextured square.
 func NewSquare(squareType SquareType, texture *floatimage.FloatImage) []*scene.Facet {
 	p1 := vec3.T{1, 1, 0} // Top right close            3----------2
 	// p2 := vec3.T{1, 1, 1} // Top right away         /          /|         y

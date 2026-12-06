@@ -114,7 +114,7 @@ func (s *serializer) deserializeFrame(frameInformation *FrameInformation) (*scen
 
 			sceneNode, err := s.deserializeSceneNode(frame.SceneNode)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("frame %q: %w", frame.Filename, err)
 			}
 
 			worldMedium, err := s.sceneMedium(frame.WorldMedium)
@@ -373,6 +373,11 @@ func (s *serializer) deserializeSceneFile(sceneFilename string) (*scene.SceneNod
 }
 
 func (s *serializer) deserializeSceneNode(sceneNode *SceneNode) (*scene.SceneNode, error) {
+	neeBoundingSphere, err := s.deserializeNEEBoundingSphere(sceneNode.NEEBoundingSphere)
+	if err != nil {
+		return nil, fmt.Errorf("scene node: %w", err)
+	}
+
 	facetStructures, err := s.deserializeFacetStructures(sceneNode.FacetStructures)
 	if err != nil {
 		return nil, err
@@ -384,10 +389,10 @@ func (s *serializer) deserializeSceneNode(sceneNode *SceneNode) (*scene.SceneNod
 	}
 
 	return &scene.SceneNode{
-		Spheres:         s.deserializeSpheres(sceneNode.Spheres),
-		Discs:           s.deserializeDiscs(sceneNode.Discs),
-		ChildNodes:      childNodes,
-		FacetStructures: facetStructures,
+		NEEBoundingSphere: neeBoundingSphere,
+		Spheres:           s.deserializeSpheres(sceneNode.Spheres),
+		ChildNodes:        childNodes,
+		FacetStructures:   facetStructures,
 		//Bounds:          nil,
 	}, nil
 }
@@ -395,10 +400,10 @@ func (s *serializer) deserializeSceneNode(sceneNode *SceneNode) (*scene.SceneNod
 func (s *serializer) deserializeSceneNodes(sceneNodes []*SceneNode) ([]*scene.SceneNode, error) {
 	var nodes []*scene.SceneNode
 
-	for _, sceneNode := range sceneNodes {
+	for i, sceneNode := range sceneNodes {
 		node, err := s.deserializeSceneNode(sceneNode)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("ChildNodes[%d]: %w", i, err)
 		}
 		nodes = append(nodes, node)
 	}
@@ -409,7 +414,12 @@ func (s *serializer) deserializeSceneNodes(sceneNodes []*SceneNode) ([]*scene.Sc
 func (s *serializer) deserializeFacetStructures(facetStructures []*FacetStructure) ([]*scene.FacetStructure, error) {
 	var structures []*scene.FacetStructure
 
-	for _, structure := range facetStructures {
+	for i, structure := range facetStructures {
+		neeBoundingSphere, err := s.deserializeNEEBoundingSphere(structure.NEEBoundingSphere)
+		if err != nil {
+			return nil, fmt.Errorf("FacetStructures[%d] %q: %w", i, structure.Name, err)
+		}
+
 		facets, err := s.deserializeFacets(structure.Facets)
 		if err != nil {
 			return nil, err
@@ -417,21 +427,32 @@ func (s *serializer) deserializeFacetStructures(facetStructures []*FacetStructur
 
 		facetSubStructures, err := s.deserializeFacetStructures(structure.FacetStructures)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("FacetStructures[%d] %q: %w", i, structure.Name, err)
 		}
 
 		structures = append(structures, &scene.FacetStructure{
-			Name:             structure.Name,
-			SubstructureName: structure.SubstructureName,
-			Material:         s.sceneMaterial(structure.Material),
-			Facets:           facets,
-			FacetStructures:  facetSubStructures,
-			IgnoreBounds:     structure.IgnoreBounds,
+			NEEBoundingSphere: neeBoundingSphere,
+			Name:              structure.Name,
+			SubstructureName:  structure.SubstructureName,
+			Material:          s.sceneMaterial(structure.Material),
+			Facets:            facets,
+			FacetStructures:   facetSubStructures,
+			IgnoreBounds:      structure.IgnoreBounds,
 			//Bounds:           nil,
 		})
 	}
 
 	return structures, nil
+}
+
+func (s *serializer) deserializeNEEBoundingSphere(bound *NEEBoundingSphere) (*scene.NEEBoundingSphere, error) {
+	if bound == nil {
+		return nil, nil
+	}
+	if bound.Origin == 0 || bound.Origin > VectorIndex(len(s.sv)) {
+		return nil, fmt.Errorf("NEE bounding sphere origin index %d outside vector table", bound.Origin)
+	}
+	return &scene.NEEBoundingSphere{Origin: s.sceneVector(bound.Origin), Radius: bound.Radius}, nil
 }
 
 func (s *serializer) deserializeFacets(facets []*Facet) ([]*scene.Facet, error) {
@@ -475,34 +496,6 @@ func (s *serializer) deserializeFacetTexture(facetTexture *FacetTexture) (*scene
 		Texture:     s.sceneTexture(facetTexture.Texture),
 		Coordinates: s.sceneVectors2D(facetTexture.TextureCoordinates),
 	}, nil
-}
-
-/*
-	func (s *serializer) deserializeTexture(texture *Texture) (*scene.Texture, error) {
-		img, err := s.resourceImage(texture.ImageResourceIndex, true)
-		if err != nil {
-			return nil, err
-		}
-
-		return &scene.Texture{
-			Type:     scene.TextureType(texture.Type),
-			Strength: texture.Strength,
-			Image:    img,
-		}, nil
-	}
-*/
-func (s *serializer) deserializeDiscs(discs []*Disc) []*scene.Disc {
-	var sceneDiscs []*scene.Disc
-	for _, disc := range discs {
-		sceneDiscs = append(sceneDiscs, &scene.Disc{
-			Name:     disc.Name,
-			Origin:   s.sceneVector(disc.Origin),
-			Normal:   s.sceneVector(disc.Normal),
-			Radius:   disc.Radius,
-			Material: s.sceneMaterial(disc.Material),
-		})
-	}
-	return sceneDiscs
 }
 
 func (s *serializer) deserializeSpheres(spheres []*Sphere) []*scene.Sphere {

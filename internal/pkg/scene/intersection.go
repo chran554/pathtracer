@@ -89,98 +89,145 @@ func BoundsIntersection(line *Ray, bounds *Bounds) (intersection bool) {
 	return BoundingBoxIntersection2(line, bounds)
 }
 
-/*
-func FacetIntersection(line *Ray, facet *Facet) (intersection bool, intersectionPoint *vec3.T, intersectionNormal *vec3.T) {
-	if BoundsIntersection(line, facet.Bounds) {
-		// https://www.scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-rendering-a-triangle/moller-trumbore-ray-triangle-intersection
-
-		v0v1 := facet.Vertices[1].Subed(facet.Vertices[0]) // v1 - v0
-		v0v2 := facet.Vertices[2].Subed(facet.Vertices[0]) // v2 - v0
-		pvec := vec3.Cross(line.Heading, &v0v2)            // dir.crossProduct(v0v2)
-		det := vec3.Dot(&v0v1, &pvec)                      // v0v1.dotProduct(pvec)
-
-		if math.Abs(det) < 0.000001 {
-			return false, nil, nil
-		}
-
-		invDet := 1.0 / det
-
-		tvec := line.Origin.Subed(facet.Vertices[0]) // orig - v0;
-		u := vec3.Dot(&tvec, &pvec) * invDet         // tvec.dotProduct(pvec) * invDet
-		if (u < 0.0) || (u > 1.0) {
-			return false, nil, nil
-		}
-
-		qvec := vec3.Cross(&tvec, &v0v1)            // tvec.crossProduct(v0v1)
-		v := vec3.Dot(line.Heading, &qvec) * invDet // dir.dotProduct(qvec) * invDet;
-		if (v < 0) || (u+v > 1) {
-			return false, nil, nil
-		}
-
-		t := vec3.Dot(&v0v2, &qvec) * invDet // v0v2.dotProduct(qvec) * invDet
-
-		return true, line.point(t), facet.VertexNormals[0]
-	}
-
-	return false, nil, nil
-}
-*/
-
-/*
-bool rayTriangleIntersect(
-    const Vec3f &orig, const Vec3f &dir,
-    const Vec3f &v0, const Vec3f &v1, const Vec3f &v2,
-    float &t, float &u, float &v)
-{
-#ifdef MOLLER_TRUMBORE
-    Vec3f v0v1 = v1 - v0;
-    Vec3f v0v2 = v2 - v0;
-    Vec3f pvec = dir.crossProduct(v0v2);
-    float det = v0v1.dotProduct(pvec);
-#ifdef CULLING
-    // if the determinant is negative the triangle is backfacing
-    // if the determinant is close to 0, the ray misses the triangle
-    if (det < kEpsilon) return false;
-#else
-    // ray and triangle are parallel if det is close to 0
-    if (fabs(det) < kEpsilon) return false;
-#endif
-    float invDet = 1 / det;
-
-    Vec3f tvec = orig - v0;
-    u = tvec.dotProduct(pvec) * invDet;
-    if (u < 0 || u > 1) return false;
-
-    Vec3f qvec = tvec.crossProduct(v0v1);
-    v = dir.dotProduct(qvec) * invDet;
-    if (v < 0 || u + v > 1) return false;
-
-    t = v0v2.dotProduct(qvec) * invDet;
-
-    return true;
-#else
-    ...
-#endif
-}
-*/
-
+// FacetIntersection2 intersects a ray with either side of a triangle, including its boundary.
+// line supplies the origin and a heading of any nonzero length.
+// facet supplies the triangle vertices and shading normals.
+// intersection reports whether the triangle was hit at or ahead of the ray origin.
+// intersectionPoint is the world-space hit point, or nil on a miss.
+// intersectionNormal is the shading normal, or nil on a miss.
+// vertexWeights holds the barycentric weights in facet vertex order, or nil on a miss.
 func FacetIntersection2(line *Ray, facet *Facet) (intersection bool, intersectionPoint *vec3.T, intersectionNormal *vec3.T, vertexWeights *vec3.T) {
-	plane := Plane{
-		Origin: facet.Vertices[0],
-		Normal: facet.Normal,
-	}
-
-	intersectionPoint, intersection = GetLinePlaneIntersectionPoint2(line, &plane)
-
-	if intersection {
-		withinTriangle, vertexWeights := isPointWithinTriangleFacet(intersectionPoint, facet)
-		if withinTriangle {
-			normal := interpolateTriangleFacetNormal(facet, vertexWeights)
-			return true, intersectionPoint, &normal, vertexWeights
+	projection, ok := newTriangleProjection(line.Heading)
+	if ok {
+		if hit := projection.intersect(line, facet); hit != nil {
+			return true, &hit.point, &hit.normal, &hit.weights
 		}
 	}
-
 	return false, nil, nil, nil
+}
+
+// triangleProjection aligns a ray with its dominant axis for two-dimensional edge tests.
+// See Woop, Benthin and Wald, “Watertight Ray/Triangle Intersection” (https://jcgt.org/published/0002/01/05/).
+type triangleProjection struct {
+	xAxis, yAxis int     // xAxis and yAxis index the projected plane.
+	depthAxis    int     // depthAxis indexes the largest absolute heading component.
+	dx, dy, dz   float64 // dx, dy and dz are heading components in projected axis order.
+}
+
+// newTriangleProjection prepares the projection shared by triangles tested against one ray.
+// heading is the ray direction in world space.
+// The projection maps the ray to the origin in two dimensions.
+// The boolean is false for a zero heading.
+func newTriangleProjection(heading *vec3.T) (triangleProjection, bool) {
+	depthAxis := 0
+	if math.Abs(heading[1]) > math.Abs(heading[depthAxis]) {
+		depthAxis = 1
+	}
+	if math.Abs(heading[2]) > math.Abs(heading[depthAxis]) {
+		depthAxis = 2
+	}
+	depth := heading[depthAxis]
+	if depth == 0 {
+		return triangleProjection{}, false
+	}
+
+	xAxis, yAxis := (depthAxis+1)%3, (depthAxis+2)%3
+	dx, dy := heading[xAxis], heading[yAxis]
+	if math.Abs(depth) < 0.5 || math.Abs(depth) > 1 {
+		// A power of two preserves component ratios and keeps the projection at scene scale.
+		_, exponent := math.Frexp(depth)
+		dx, dy, depth = math.Ldexp(dx, -exponent), math.Ldexp(dy, -exponent), math.Ldexp(depth, -exponent)
+	}
+	return triangleProjection{xAxis, yAxis, depthAxis, dx, dy, depth}, true
+}
+
+// project expresses a vertex relative to the ray in sheared coordinates.
+// vertex is the world-space vertex.
+// origin is the ray origin.
+// x and y locate the vertex in the projected plane.
+func (p *triangleProjection) project(vertex, origin *vec3.T) (x, y float64) {
+	depth := vertex[p.depthAxis] - origin[p.depthAxis]
+	// Keep the shear multiplied by dz. An on-ray vertex then has identical products on each side.
+	x = float64((vertex[p.xAxis]-origin[p.xAxis])*p.dz) - float64(depth*p.dx)
+	y = float64((vertex[p.yAxis]-origin[p.yAxis])*p.dz) - float64(depth*p.dy)
+	return x, y
+}
+
+// signedArea returns the signed double area spanned by two planar vectors.
+// ax and ay locate the first endpoint relative to the origin.
+// bx and by locate the second endpoint relative to the origin.
+func signedArea(ax, ay, bx, by float64) float64 {
+	// Round both products before subtraction so reversing an edge gives the opposite sign.
+	axby, aybx := float64(ax*by), float64(ay*bx)
+	if axby == aybx {
+		// Recover the rounding errors when equal products could hide a narrow triangle.
+		return math.FMA(ax, by, -axby) - math.FMA(ay, bx, -aybx)
+	}
+	return axby - aybx
+}
+
+// triangleHit holds the three vectors returned for an accepted hit.
+type triangleHit struct {
+	point   vec3.T // point is the world-space hit position.
+	normal  vec3.T // normal is the shading normal.
+	weights vec3.T // weights correspond to vertices A, B and C.
+}
+
+// intersect tests the projected triangle against the ray origin.
+// ray is the ray used to prepare the projection.
+// facet supplies the triangle and its shading normals.
+// The result is nil for a miss.
+func (p *triangleProjection) intersect(ray *Ray, facet *Facet) *triangleHit {
+	a, b, c := facet.Vertices[0], facet.Vertices[1], facet.Vertices[2]
+	ax, ay := p.project(a, ray.Origin)
+	bx, by := p.project(b, ray.Origin)
+	cx, cy := p.project(c, ray.Origin)
+
+	// A point inside the triangle sees all three directed edges with the same sign.
+	edgeBC := signedArea(bx, by, cx, cy)
+	edgeCA := signedArea(cx, cy, ax, ay)
+	edgeAB := signedArea(ax, ay, bx, by)
+	if (edgeBC < 0 || edgeCA < 0 || edgeAB < 0) && (edgeBC > 0 || edgeCA > 0 || edgeAB > 0) {
+		return nil
+	}
+	area := edgeBC + edgeCA + edgeAB
+	if area == 0 || !(math.Abs(area) <= math.MaxFloat64) {
+		return nil
+	}
+
+	// Rounding in the shear can give a collinear or edge-on triangle a small area.
+	ab, ac := vec3.Sub(b, a), vec3.Sub(c, a)
+	faceNormal := vec3.T{
+		signedArea(ab[1], ab[2], ac[1], ac[2]),
+		signedArea(ab[2], ab[0], ac[2], ac[0]),
+		signedArea(ab[0], ab[1], ac[0], ac[1]),
+	}
+	normalDotHeading := vec3.Dot(&faceNormal, ray.Heading)
+	if normalDotHeading == 0 {
+		return nil
+	}
+
+	// Use the face plane for t to keep weight rounding out of the origin test.
+	offset := vec3.Sub(a, ray.Origin)
+	normalDotOffset := vec3.Dot(&faceNormal, &offset)
+	if normalDotOffset != 0 && math.Signbit(normalDotOffset) != math.Signbit(normalDotHeading) {
+		return nil
+	}
+	t := normalDotOffset / normalDotHeading
+	if !(t <= math.MaxFloat64) {
+		return nil
+	}
+	invArea := 1 / area
+	weights := vec3.T{edgeBC * invArea, edgeCA * invArea, edgeAB * invArea}
+	if math.IsInf(invArea, 0) {
+		// A subnormal area can have finite weights even when its reciprocal overflows.
+		weights = vec3.T{edgeBC / area, edgeCA / area, edgeAB / area}
+	}
+	return &triangleHit{
+		point:   *ray.point(t),
+		normal:  interpolateTriangleFacetNormal(facet, &weights),
+		weights: weights,
+	}
 }
 
 // interpolateTriangleFacetNormal interpolates intersection point normal from facet (triangle) vertex normals
@@ -199,70 +246,6 @@ func interpolateTriangleFacetNormal(facet *Facet, vertexWeights *vec3.T) vec3.T 
 	return normal
 }
 
-func isPointWithinTriangleFacet(point *vec3.T, facet *Facet) (isWithin bool, vertexWeights *vec3.T) {
-	// Point within triangle: http://softsurfer.com/Archive/algorithm_0105/algorithm_0105.htm
-	// http://mrl.nyu.edu/~dzorin/rendering/lectures/lecture2/lecture2-6pp.pdf (Not used here)
-	// https://gamedev.stackexchange.com/questions/23743/whats-the-most-efficient-way-to-find-barycentric-coordinates
-
-	// Degenerate triangles:
-	// If the triangle is degenerate (area ~ 0), the denominator t1*t1 - t2*t3 will be zero (or near-zero),
-	// which would cause division by zero or large numerical errors.
-	// The current code does not guard against this; upstream code should avoid degenerate facets or handle them earlier.
-
-	u := facet.Vertices[1].Subed(facet.Vertices[0])
-	v := facet.Vertices[2].Subed(facet.Vertices[0])
-	w := point.Subed(facet.Vertices[0])
-
-	t1 := vec3.Dot(&u, &v)
-	t2 := vec3.Dot(&u, &u) // length of u vector squared
-	t3 := vec3.Dot(&v, &v) // length of v vector squared
-
-	t4 := vec3.Dot(&w, &v)
-	t5 := vec3.Dot(&w, &u)
-
-	t6 := 1.0 / (t1*t1 - t2*t3)
-	a := (t1*t4 - t3*t5) * t6
-	b := (t1*t5 - t2*t4) * t6
-	c := 1.0 - (a + b)
-
-	return (a >= 0) && (b >= 0) && (c >= 0), &vec3.T{c, a, b}
-}
-
-/*
-func isPointWithinTriangle2(point *vec3.T, facet *Facet) (isWithin bool, vertexWeights *vec3.T) {
-	// https://math.stackexchange.com/questions/4322/check-whether-a-point-is-within-a-3d-triangle
-	// https://answers.unity.com/questions/383804/calculate-uv-coordinates-of-3d-point-on-plane-of-m.html
-
-	// Check whether a point P is within triangle made up of points A,B, and C
-
-	AB := vec3.Sub(facet.Vertices[1], facet.Vertices[0])
-	AC := vec3.Sub(facet.Vertices[2], facet.Vertices[0])
-
-	PA := vec3.Sub(facet.Vertices[0], point)
-	PB := vec3.Sub(facet.Vertices[1], point)
-	PC := vec3.Sub(facet.Vertices[2], point)
-
-	triangleABCNormal := vec3.Cross(&AB, &AC)
-	doubleTriangleAreaInv := 1.0 / triangleABCNormal.Length()
-
-	pointNormalPBC := vec3.Cross(&PB, &PC)
-	pointNormalPCA := vec3.Cross(&PC, &PA)
-	pointNormalPAB := vec3.Cross(&PA, &PB)
-
-	alpha := pointNormalPBC.Length() * doubleTriangleAreaInv
-	beta := pointNormalPCA.Length() * doubleTriangleAreaInv
-	gamma := pointNormalPAB.Length() * doubleTriangleAreaInv
-	// gamma := 1.0 - alpha - beta
-
-	delta := alpha + beta + gamma
-
-	return (0 <= alpha) && (alpha <= 1) &&
-		(0 <= beta) && (beta <= 1) &&
-		(0 <= gamma) && (gamma <= 1) &&
-		(delta-1.0+0.0000001) <= 2*0.0000001, &vec3.T{alpha, beta, gamma}
-}
-*/
-
 func FacetStructureIntersection(line *Ray, facetStructure *FacetStructure, parentMaterial *Material) (intersection bool, intersectionFacet *Facet, intersectionPoint *vec3.T, intersectionNormal *vec3.T, intersectionFacetVertexWeights *vec3.T, intersectionMaterial *Material) {
 	if facetStructure.IgnoreBounds || BoundsIntersection(line, facetStructure.Bounds) {
 		var closestIntersectionDistance = math.MaxFloat64
@@ -272,23 +255,27 @@ func FacetStructureIntersection(line *Ray, facetStructure *FacetStructure, paren
 			currentMaterial = facetStructure.Material
 		}
 
-		for _, facet := range facetStructure.Facets {
-			facetIntersection, facetIntersectionPoint, facetIntersectionNormal, facetIntersectionVertexWeights := FacetIntersection2(line, facet)
-
-			if facetIntersection {
-				tempIntersectionDistance := vec3.Distance(line.Origin, facetIntersectionPoint)
-
-				if tempIntersectionDistance < closestIntersectionDistance {
-					intersection = facetIntersection
+		if len(facetStructure.Facets) > 0 {
+			projection, ok := newTriangleProjection(line.Heading)
+			if !ok {
+				return
+			}
+			for _, facet := range facetStructure.Facets {
+				hit := projection.intersect(line, facet)
+				if hit == nil {
+					continue
+				}
+				distance := vec3.Distance(line.Origin, &hit.point)
+				if distance < closestIntersectionDistance {
+					intersection = true
 					intersectionFacet = facet
-					intersectionPoint = facetIntersectionPoint
-					intersectionNormal = facetIntersectionNormal
-					intersectionFacetVertexWeights = facetIntersectionVertexWeights
+					intersectionPoint = &hit.point
+					intersectionNormal = &hit.normal
+					intersectionFacetVertexWeights = &hit.weights
 					intersectionMaterial = currentMaterial
-					closestIntersectionDistance = tempIntersectionDistance
+					closestIntersectionDistance = distance
 				}
 			}
-
 		}
 
 		for _, facetSubStructure := range facetStructure.FacetStructures {
@@ -311,21 +298,6 @@ func FacetStructureIntersection(line *Ray, facetStructure *FacetStructure, paren
 	}
 
 	return intersection, intersectionFacet, intersectionPoint, intersectionNormal, intersectionFacetVertexWeights, intersectionMaterial
-}
-
-func DiscIntersection(line *Ray, disc *Disc) (intersection bool, intersectionPoint *vec3.T, intersectionNormal *vec3.T) {
-	plane := Plane{Origin: disc.Origin, Normal: disc.Normal}
-	discPlaneIntersectionPoint, discIntersection := GetLinePlaneIntersectionPoint2(line, &plane)
-
-	if discIntersection {
-		intersectionDistance := vec3.Distance(disc.Origin, discPlaneIntersectionPoint)
-		if intersectionDistance <= disc.Radius {
-			normal := *disc.Normal
-			return true, discPlaneIntersectionPoint, &normal
-		}
-	}
-
-	return false, nil, nil
 }
 
 // SphereIntersection finds the closest ray intersection point (in positive direction from ray origin point) with sphere.

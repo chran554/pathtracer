@@ -41,7 +41,8 @@ func main() {
 	//landscape.UpdateVertexNormalsWithThreshold(false, 75)
 	landscape.Material = landscapeMaterial
 
-	groundDisc := scene.NewDisc(&vec3.Zero, &vec3.UnitY, 10*1000, landscapeMaterial)
+	groundDisc := obj.NewDiscFacetStructure(&vec3.Zero, &vec3.UnitY, 10*1000, 36)
+	groundDisc.Material = landscapeMaterial
 
 	skyDomeOrigin := &vec3.T{0, 0, 0}
 	skyDomeMaterial := scene.NewMaterial().
@@ -71,7 +72,7 @@ func main() {
 		viewPoint := vec3.T{0, landscape.Bounds.SizeY() / 2, 0}
 		camera := scene.NewCamera(&cameraOrigin, &viewPoint, amountSamples, magnification).A(apertureSize, nil).F(focusDistance)
 
-		scn := scene.NewSceneNode().FS(landscape).S(lamp, skyDome).D(groundDisc)
+		scn := scene.NewSceneNode().FS(landscape, groundDisc).S(lamp, skyDome)
 
 		frame := scene.NewFrame(animation.AnimationName, frameIndex, camera, scn)
 

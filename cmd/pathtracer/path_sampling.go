@@ -35,8 +35,6 @@ func orientSurfaceNormals(ii *IntersectionInformation, incoming *vec3.T) (geomet
 	geometricNormal = *ii.normalAtIntersection
 	if ii.intersectedFacet != nil {
 		geometricNormal = *ii.intersectedFacet.Normal
-	} else if ii.intersectedDisc != nil {
-		geometricNormal = *ii.intersectedDisc.Normal
 	}
 	geometricNormal.Normalize()
 

@@ -4,15 +4,44 @@ import (
 	"fmt"
 	"pathtracer/internal/pkg/color"
 	"pathtracer/internal/pkg/floatimage"
+	"pathtracer/internal/pkg/obj"
 	"pathtracer/internal/pkg/scene"
 	"testing"
 
+	"github.com/ungerik/go3d/float64/vec2"
 	"github.com/ungerik/go3d/float64/vec3"
 )
 
+// TestFacetHitInterpolation checks that traversal returns matching weights for smooth normals and texture coordinates.
+func TestFacetHitInterpolation(t *testing.T) {
+	// Arrange
+	facet := &scene.Facet{
+		Vertices:      []*vec3.T{{0, 0, 0}, {8, 0, 0}, {0, 8, 0}},
+		VertexNormals: []*vec3.T{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}},
+	}
+	structure := &scene.FacetStructure{Facets: []*scene.Facet{facet}}
+	structure.Initialize()
+	texture := &scene.FacetTexture{Coordinates: []*vec2.T{{0, 0}, {1, 0}, {0, 1}}}
+	ray := &scene.Ray{Origin: &vec3.T{2, 5, 1}, Heading: &vec3.T{0, 0, -1}}
+
+	// Act
+	hit, _, _, normal, weights, _ := scene.FacetStructureIntersection(ray, structure, nil)
+	if !hit {
+		t.Fatal("ray missed the facet")
+	}
+	uv := interpolateTriangleTextureCoordinate(texture, weights)
+
+	// Assert
+	wantNormal := vec3.T{1, 2, 5}
+	wantNormal.Normalize()
+	if *uv != (vec2.T{0.25, 0.625}) || vec3.Distance(normal, &wantNormal) > 1e-14 {
+		t.Fatalf("weights %v produced UV %v and normal %v, want (0.25, 0.625) and %v", weights, uv, normal, wantNormal)
+	}
+}
+
 // TestCloserIntersectionClearsPerturbedNormal checks that untextured hits discard the previous normal map.
 func TestCloserIntersectionClearsPerturbedNormal(t *testing.T) {
-	for _, shape := range []string{"sphere", "disc", "facet"} {
+	for _, shape := range []string{"sphere", "facet"} {
 		for _, missingMaterial := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/missingMaterial=%t", shape, missingMaterial), func(t *testing.T) {
 				ray, ii := normalMappedTestHit(t, 5)
@@ -57,7 +86,7 @@ func TestCloserIntersectionUsesOwnNormalMap(t *testing.T) {
 
 // TestRejectedIntersectionPreservesPerturbedNormal checks that farther and tied hits leave shading intact.
 func TestRejectedIntersectionPreservesPerturbedNormal(t *testing.T) {
-	for _, shape := range []string{"sphere", "disc", "facet"} {
+	for _, shape := range []string{"sphere", "facet"} {
 		for _, distance := range []float64{1, 3} {
 			t.Run(fmt.Sprintf("%s/distance=%g", shape, distance), func(t *testing.T) {
 				ray, ii := normalMappedTestHit(t, 1)
@@ -105,9 +134,6 @@ func intersectTestShape(t *testing.T, shape string, ray *scene.Ray, z float64, m
 	case "sphere":
 		sphere := scene.NewSphere(&vec3.T{0, 0, z + 1}, 1, material)
 		processSphereIntersection(ray, sphere, ii)
-	case "disc":
-		disc := scene.NewDisc(&vec3.T{0, 0, z}, &vec3.T{0, 0, -1}, 2, material)
-		processDiscIntersection(ray, disc, ii)
 	case "facet":
 		facet := &scene.Facet{Vertices: []*vec3.T{{-2, -2, z}, {0, 2, z}, {2, -2, z}}}
 		structure := &scene.FacetStructure{Material: material, Facets: []*scene.Facet{facet}}
@@ -116,4 +142,15 @@ func intersectTestShape(t *testing.T, shape string, ray *scene.Ray, z float64, m
 	default:
 		t.Fatalf("unknown test shape %q", shape)
 	}
+}
+
+// testDisc creates a 36-triangle disc with the given surface material.
+// origin is the center of the test surface.
+// normal is the direction faced by the triangles.
+// radius is the distance from the center to the rim in scene units.
+// material supplies the optical properties used by the test.
+func testDisc(origin, normal *vec3.T, radius float64, material *scene.Material) *scene.FacetStructure {
+	disc := obj.NewDiscFacetStructure(origin, normal, radius, 36)
+	disc.Material = material
+	return disc
 }

@@ -54,19 +54,26 @@ type Frame struct {
 }
 
 type SceneNode struct {
-	Spheres         []*Sphere         `msgpack:"spheres,omitempty"`
-	Discs           []*Disc           `msgpack:"discs,omitempty"`
-	ChildNodes      []*SceneNode      `msgpack:"child-nodes,omitempty"`
-	FacetStructures []*FacetStructure `msgpack:"facet-structures,omitempty"`
+	NEEBoundingSphere *NEEBoundingSphere `msgpack:"nee-bounding-sphere,omitempty"` // NEEBoundingSphere bounds the sampling target attached to this node.
+	Spheres           []*Sphere          `msgpack:"spheres,omitempty"`
+	ChildNodes        []*SceneNode       `msgpack:"child-nodes,omitempty"`
+	FacetStructures   []*FacetStructure  `msgpack:"facet-structures,omitempty"`
 }
 
 type FacetStructure struct {
-	Name             string            `msgpack:"name,omitempty"`
-	SubstructureName string            `msgpack:"substructure-name,omitempty"`
-	Material         MaterialIndex     `msgpack:"material,omitempty"`
-	Facets           []*Facet          `msgpack:"facets,omitempty"`
-	FacetStructures  []*FacetStructure `msgpack:"facet-structures,omitempty"`
-	IgnoreBounds     bool              `msgpack:"ignore-bounds,omitempty"`
+	NEEBoundingSphere *NEEBoundingSphere `msgpack:"nee-bounding-sphere,omitempty"` // NEEBoundingSphere bounds the sampling target attached to this structure.
+	Name              string             `msgpack:"name,omitempty"`
+	SubstructureName  string             `msgpack:"substructure-name,omitempty"`
+	Material          MaterialIndex      `msgpack:"material,omitempty"`
+	Facets            []*Facet           `msgpack:"facets,omitempty"`
+	FacetStructures   []*FacetStructure  `msgpack:"facet-structures,omitempty"`
+	IgnoreBounds      bool               `msgpack:"ignore-bounds,omitempty"`
+}
+
+// NEEBoundingSphere stores the spherical bound for a next-event estimation target.
+type NEEBoundingSphere struct {
+	Origin VectorIndex `msgpack:"origin"` // Origin indexes the center in the frame's vector table.
+	Radius float64     `msgpack:"radius"` // Radius is the sphere radius in scene units.
 }
 
 type Facet struct {
@@ -91,14 +98,6 @@ type Texture struct {
 type Sphere struct {
 	Name     string        `msgpack:"name"`
 	Origin   VectorIndex   `msgpack:"origin"`
-	Radius   float64       `msgpack:"radius"`
-	Material MaterialIndex `msgpack:"material"`
-}
-
-type Disc struct {
-	Name     string        `msgpack:"name"`
-	Origin   VectorIndex   `msgpack:"origin"`
-	Normal   VectorIndex   `msgpack:"normal"`
 	Radius   float64       `msgpack:"radius"`
 	Material MaterialIndex `msgpack:"material"`
 }
