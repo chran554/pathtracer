@@ -16,8 +16,8 @@ func NewCastle(scale float64, lightColor *color.Color, lightEmission float64) *s
 
 	stainedGlassMaterial := scene.NewMaterial().N("stained_glass").
 		C(color.NewColor(0.95, 0.90, 0.60)).
-		T(0.8, false, 0.0).
-		M(0, 0.3)
+		T(0.98, false, scene.RefractionIndex_Glass).
+		M(0, 0.2)
 	stainedGlassObjects := object.GetObjectsByMaterialName("colored_glass")
 	for _, stainedGlassObject := range stainedGlassObjects {
 		stainedGlassObject.Material = stainedGlassMaterial
@@ -31,12 +31,22 @@ func NewCastle(scale float64, lightColor *color.Color, lightEmission float64) *s
 
 	glassMaterial := scene.NewMaterial().N("glass").
 		C(color.NewColor(0.93, 0.93, 0.95)).
-		T(0.8, false, 0.0).
+		T(0.98, false, scene.RefractionIndex_Glass).
 		M(0, 0.1)
 	glassObjects := object.GetObjectsByMaterialName("glass")
 	for _, glassObject := range glassObjects {
 		glassObject.Material = glassMaterial
 	}
+
+	object.GetFirstObjectByMaterialName("chapel_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("chapel_tower_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("hall_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("hall_tower_left_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("hall_tower_right_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("house_tower_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("tower_back_right_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("tower_middle_short_light").CreateNEEBoundingSphere()
+	object.GetFirstObjectByMaterialName("tower_middle_tall_light").CreateNEEBoundingSphere()
 
 	lightMaterial := scene.NewMaterial().N("light").E(lightColor, lightEmission, true)
 	object.ReplaceMaterial("chapel_light", lightMaterial)

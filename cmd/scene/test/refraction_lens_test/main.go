@@ -74,7 +74,7 @@ func main() {
 
 	animation := scene.NewAnimation(animationName, imageWidth, imageHeight, magnification, false, false)
 
-	for frameIndex := startFrameIndex; frameIndex < amountFrames; frameIndex++ {
+	for frameIndex := range amountFrames {
 		progress := float64(frameIndex) / float64(amountFrames)
 
 		lensDistance = lensMinDistance + progress*(lensMaxDistance-lensMinDistance)

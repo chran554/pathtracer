@@ -163,7 +163,7 @@ func main() {
 		fmt.Println("Releasing resources...")
 		deInitializeScene(frame.SceneNode)
 		frame.SceneNode = nil
-		neeTargets[frameIndex] = nil
+		neeTargets = nil
 
 		frameInformation.renderEndTime = time.Now()
 		fmt.Println()
@@ -799,7 +799,7 @@ func albedoAndTransparency(ii *IntersectionInformation) (*color.Color, float64) 
 			toOpacity(surfaceUnit(ii.material.Transparency)))
 
 	transparencyTexture := 0.0
-	if toOpacity(transparency) > 0 {
+	if toOpacity(transparency) > 0.0 {
 		if mask := textureColorAtHit(ii, scene.TextureTypeTransparency); mask != nil {
 			transparencyTexture = surfaceUnit(mask.ChannelAverage())
 		}

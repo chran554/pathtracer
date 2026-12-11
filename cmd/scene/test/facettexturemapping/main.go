@@ -53,8 +53,8 @@ func main() {
 
 	square1TextureMaterial := scene.NewMaterial().N("square 1 material")
 	square2TextureMaterial := scene.NewMaterial().N("square 2 material").T(0.0, false, 1.0)
-	square3TextureMaterial := scene.NewMaterial().N("square 3 material").T(0.0, false, 1.0).E(color.White, 1.0, false)
-	square4TextureMaterial := scene.NewMaterial().N("square 4 material").T(0.0, false, 1.0)
+	square3TextureMaterial := scene.NewMaterial().N("square 3 material").C(color.White).T(0.10, false, 1.44).M(0, 0.0)
+	square4TextureMaterial := scene.NewMaterial().N("square 4 material").C(color.White).T(0.10, false, 1.44).M(0, 0.0)
 
 	square1 := &scene.FacetStructure{Facets: square1Facets, Material: square1TextureMaterial}
 	square2 := &scene.FacetStructure{Facets: square2Facets, Material: square2TextureMaterial}

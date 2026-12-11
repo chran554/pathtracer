@@ -11,9 +11,9 @@ import (
 type SquareType int
 
 const (
-	SquareTypeXYPlane SquareType = iota // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit in length from [0, 1]. Normal parallel to z-axis.
-	SquareTypeYZPlane                   // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit in length from [0, 1]. Normal parallel to x-axis.
-	SquareTypeXZPlane                   // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit in length from [0, 1]. Normal anti-parallel to y-axis (parallel to inverted direction of y-axis).
+	SquareTypeXYPlane SquareType = iota // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit length from [0, 1]. Normal parallel to z-axis.
+	SquareTypeYZPlane                   // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit length from [0, 1]. Normal parallel to x-axis.
+	SquareTypeXZPlane                   // Square lower left corner is located at (0,0,0) on axes. Each side is 1 unit length from [0, 1]. Normal anti-parallel to y-axis (parallel to inverted direction of y-axis).
 )
 
 // NewSquareFacetStructure returns a facet structure containing a square with one-unit sides.

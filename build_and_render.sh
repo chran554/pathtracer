@@ -31,7 +31,7 @@ rm -fR ./rendered/$RENDER_RESULT_DIR
 
 echo "-----------------------------------------------------------------------------"
 echo "Rendering scene ./scene/$SCENE_DEFINITION"
-./bin/pathtracer scene/$SCENE_DEFINITION
+nice -n 15 ./bin/pathtracer scene/$SCENE_DEFINITION
 
 PNG_COUNT=$(find -f ./rendered/$RENDER_RESULT_DIR/*.png | wc -l | xargs)
 
