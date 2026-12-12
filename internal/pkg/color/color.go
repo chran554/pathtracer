@@ -142,7 +142,14 @@ func (c *Color) Set(color *Color) {
 	c.A = color.A
 }
 
+// Copy copies a color.
+// It is a shallow copy (and deep copy at the same time)
+// as color do not contain any sub structures or pointers to sub structures.
 func (c *Color) Copy() *Color {
+	if c == nil {
+		return nil
+	}
+
 	col := *c
 	return &col
 }

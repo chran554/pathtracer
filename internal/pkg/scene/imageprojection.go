@@ -299,3 +299,18 @@ func (imageProjection *ImageProjection) initializeSphericalProjection() {
 		}
 	}
 }
+
+func (imageProjection *ImageProjection) DeepCopy() *ImageProjection {
+	return &ImageProjection{
+		Type:                            imageProjection.Type,
+		Texture:                         imageProjection.Texture.Copy(),
+		Origin:                          &vec3.T{imageProjection.Origin[0], imageProjection.Origin[1], imageProjection.Origin[2]},
+		U:                               &vec3.T{imageProjection.U[0], imageProjection.U[1], imageProjection.U[2]},
+		V:                               &vec3.T{imageProjection.V[0], imageProjection.V[1], imageProjection.V[2]},
+		RepeatU:                         imageProjection.RepeatU,
+		RepeatV:                         imageProjection.RepeatV,
+		FlipU:                           imageProjection.FlipU,
+		FlipV:                           imageProjection.FlipV,
+		_invertedCoordinateSystemMatrix: imageProjection._invertedCoordinateSystemMatrix,
+	}
+}

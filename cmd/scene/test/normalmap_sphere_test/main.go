@@ -108,7 +108,7 @@ func main() {
 	for frameIndex := range amountAnimationFrames {
 		animationProgress := float64(frameIndex) / float64(amountAnimationFrames)
 
-		sphereMat := sphereMaterial.Copy()
+		sphereMat := sphereMaterial.DeepCopy()
 		sphereMat.SP(textureSphere, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0})
 		sphereMat.SP(textureNormals, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0})
 		sphereMat.Projections[len(sphereMat.Projections)-1].Texture.Strength = 1.0

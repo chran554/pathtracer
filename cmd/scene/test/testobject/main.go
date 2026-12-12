@@ -89,7 +89,7 @@ func main() {
 	for frameIndex := range amountAnimationFrames {
 		animationProgress := float64(frameIndex) / float64(amountAnimationFrames)
 
-		s1Material := sphereMaterial.Copy()
+		s1Material := sphereMaterial.DeepCopy()
 		s1Material.SP(textureSphere, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0})
 		s1Material.SP(textureNormals, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0})
 

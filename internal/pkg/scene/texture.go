@@ -72,3 +72,14 @@ func (t *Texture) GetInterpolatedPixel(x float64, y float64) *color.Color {
 
 	return c
 }
+
+// Copy is a shallow copy.
+// The Texture.Image within this Texture is copied by reference.
+func (t *Texture) Copy() *Texture {
+	return &Texture{
+		Image:         t.Image,
+		Type:          t.Type,
+		Strength:      t.Strength,
+		Interpolation: t.Interpolation,
+	}
+}

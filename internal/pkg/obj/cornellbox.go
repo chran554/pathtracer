@@ -43,11 +43,11 @@ func loadCornellBox(scale *vec3.T, singleLight bool, lightIntensityFactor float6
 
 	boxMaterial := scene.NewMaterial().N("cornellbox").C(color.NewColorGrey(1.0))
 
-	cornellBox.ReplaceMaterial("Right", boxMaterial.Copy().N("Right"))
-	cornellBox.ReplaceMaterial("Left", boxMaterial.Copy().N("Left"))
-	cornellBox.ReplaceMaterial("Back", boxMaterial.Copy().N("Back"))
-	cornellBox.ReplaceMaterial("Floor", boxMaterial.Copy().N("Floor"))
-	cornellBox.ReplaceMaterial("Ceiling", boxMaterial.Copy().N("Ceiling"))
+	cornellBox.ReplaceMaterial("Right", boxMaterial.DeepCopy().N("Right"))
+	cornellBox.ReplaceMaterial("Left", boxMaterial.DeepCopy().N("Left"))
+	cornellBox.ReplaceMaterial("Back", boxMaterial.DeepCopy().N("Back"))
+	cornellBox.ReplaceMaterial("Floor", boxMaterial.DeepCopy().N("Floor"))
+	cornellBox.ReplaceMaterial("Ceiling", boxMaterial.DeepCopy().N("Ceiling"))
 
 	lampMaterial := scene.NewMaterial().N("Lamp").E(color.White, lightIntensityFactor, true)
 

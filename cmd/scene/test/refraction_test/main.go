@@ -106,10 +106,10 @@ func GetCornellBox(scale *vec3.T, lightIntensityFactor float64) *scene.FacetStru
 	textureWalls := scene.NewTextureReferenceOrPanic("textures/wallpaper/anemone-rose-flower-eucalyptus-leaves-pampas-grass.png", scene.TextureTypeAlbedo)
 	textureFloor := scene.NewTextureReferenceOrPanic("textures/floor/7451-diffuse 02.png", scene.TextureTypeAlbedo)
 
-	backWallMaterial := cornellBox.Material.Copy().PP(textureWalls, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(scale[0]), vec3.UnitY.Scaled(scale[0]*0.66))
-	leftWallMaterial := cornellBox.Material.Copy().C(color.NewColor(0.65, 0.65, 1.0)).PP(textureWalls, &vec3.T{0, 0, 0}, vec3.UnitZ.Scaled(scale[0]), vec3.UnitY.Scaled(scale[0]*0.66))
-	rightWallMaterial := cornellBox.Material.Copy().C(color.NewColor(1.0, 0.65, 0.65)).PP(textureWalls, &vec3.T{0, 0, 0}, vec3.UnitZ.Scaled(-scale[0]), vec3.UnitY.Scaled(scale[0]*0.66))
-	floorMaterial := cornellBox.Material.Copy().PP(textureFloor, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(scale[0]*0.25), vec3.UnitZ.Scaled(scale[0]*0.25))
+	backWallMaterial := cornellBox.Material.DeepCopy().PP(textureWalls, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(scale[0]), vec3.UnitY.Scaled(scale[0]*0.66))
+	leftWallMaterial := cornellBox.Material.DeepCopy().C(color.NewColor(0.65, 0.65, 1.0)).PP(textureWalls, &vec3.T{0, 0, 0}, vec3.UnitZ.Scaled(scale[0]), vec3.UnitY.Scaled(scale[0]*0.66))
+	rightWallMaterial := cornellBox.Material.DeepCopy().C(color.NewColor(1.0, 0.65, 0.65)).PP(textureWalls, &vec3.T{0, 0, 0}, vec3.UnitZ.Scaled(-scale[0]), vec3.UnitY.Scaled(scale[0]*0.66))
+	floorMaterial := cornellBox.Material.DeepCopy().PP(textureFloor, &vec3.T{0, 0, 0}, vec3.UnitX.Scaled(scale[0]*0.25), vec3.UnitZ.Scaled(scale[0]*0.25))
 
 	lampMaterial := scene.NewMaterial().N("Lamp").
 		C(color.White).

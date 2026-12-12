@@ -38,12 +38,27 @@ func NewMaterial() *Material {
 	}
 }
 
-// Copy copies the material.
-// Any reference to other property objects (colors or projection)
-// in the old material will be the same reference in the new material.
-func (m *Material) Copy() *Material {
-	newMaterial := *m
-	return &newMaterial
+// DeepCopy deep copies the material.
+func (m *Material) DeepCopy() *Material {
+	newMaterial := &Material{
+		Name:            m.Name,
+		Color:           m.Color.Copy(),
+		Emission:        m.Emission.Copy(),
+		Metallicness:    m.Metallicness,
+		Roughness:       m.Roughness,
+		RefractionIndex: m.RefractionIndex,
+		SolidObject:     m.SolidObject,
+		Transparency:    m.Transparency,
+		Absorption:      m.Absorption.Copy(),
+		RayTerminator:   m.RayTerminator,
+	}
+
+	newMaterial.Projections = make([]*ImageProjection, len(m.Projections))
+	for projectionIndex, projection := range m.Projections {
+		newMaterial.Projections[projectionIndex] = projection.DeepCopy()
+	}
+
+	return newMaterial
 }
 
 // N sets the material name

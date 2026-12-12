@@ -91,7 +91,7 @@ func TestTracePathSmoothGlass(test *testing.T) {
 					// Exit normally after TIR. The exit's index conversion detects
 					// an incorrect pop of the glass medium during reflection.
 					exitPoint := expectedHeading.Scaled(1)
-					exitGlass := glass.Copy()
+					exitGlass := glass.DeepCopy()
 					exitGlass.Projections = nil // The exit surface is flat even when the first boundary is normal-mapped.
 					sceneNode.FacetStructures = append(sceneNode.FacetStructures, testDisc(&exitPoint, &expectedHeading, 0.2, exitGlass))
 					recursionDepth++
