@@ -51,7 +51,7 @@ func main() {
 			vec3.T{0, 0, 40},
 		)
 
-	keroseneLamp := obj.NewKeroseneLamp2(40, keroseneLampEmission, sootness)
+	keroseneLamp := obj.NewKeroseneLamp2(40, keroseneLampEmission, sootness, false)
 	keroseneLamp.GetFirstObjectByName("flame").CreateNEEBoundingSphere()
 	//keroseneLamp.RemoveObjectsByName("soot")
 	keroseneLamp.RotateY(&vec3.Zero, util.DegToRad(-90))

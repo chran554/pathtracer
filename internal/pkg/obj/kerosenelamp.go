@@ -64,7 +64,7 @@ func NewKeroseneLamp(scale float64, emission float64, sootness float64) *scene.F
 	return keroseneLamp
 }
 
-func NewKeroseneLamp2(scale float64, emission float64, sootness float64) *scene.FacetStructure {
+func NewKeroseneLamp2(scale float64, emission float64, sootness float64, neeFlame bool) *scene.FacetStructure {
 	flameTexture := scene.NewTexture(floatimage.LoadOrPanic("textures/misc/kerosenelamp/kerosenelamp_flame_wave.png"), scene.TextureTypeAlbedo)
 	//sootSmudgeTexture := scene.NewTexture(floatimage.LoadOrPanic("textures/misc/kerosenelamp/kerosenelamp_glass_wave_mod2.png"), scene.TextureTypeAlbedo)
 	sootSmudgeTexture := scene.NewTexture(floatimage.LoadOrPanic("textures/misc/kerosenelamp/kerosenelamp_glass_wave.png"), scene.TextureTypeAlbedo)
@@ -121,6 +121,9 @@ func NewKeroseneLamp2(scale float64, emission float64, sootness float64) *scene.
 
 	if emission == 0.0 {
 		keroseneLamp.RemoveObjectsByMaterialName("flame")
+	} else if neeFlame {
+		keroseneLamp.GetFirstObjectByName("flame").CreateNEEBoundingSphere()
+		keroseneLamp.GetFirstObjectByName("glass").CreateNEEBoundingSphere()
 	}
 
 	return keroseneLamp
