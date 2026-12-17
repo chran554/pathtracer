@@ -14,14 +14,15 @@ const (
 
 	imageWidth    = 800
 	imageHeight   = 800
-	magnification = 0.25
+	magnification = 0.75
 
 	maxRecursion = 16
-	frameCount   = 12
+	frameCount   = 16
 
-	lampSize = 14
-	emission = 100.0
-	useNee   = true
+	lampRadius = 1.0
+	lampSize   = lampRadius * 2
+	emission   = 20.0
+	useNee     = false
 
 	sphereRadius = 8
 )
@@ -29,18 +30,22 @@ const (
 func main() {
 	// Face the six diffuse walls toward the room interior.
 	room := obj.NewBox(obj.BoxCenteredYPositive)
-	room.ScaleUniform(&vec3.Zero, 100)
+	room.Scale(&vec3.Zero, &vec3.T{100, 75, 100})
 	room.ChangeWindingOrder()
 	room.UpdateNormals()
-	room.Material = scene.NewMaterial().N("walls").C(color.NewColorGrey(0.85))
+	room.Material = scene.NewMaterial().N("walls").C(color.NewColorGrey(0.85)).T(0.0, false, scene.RefractionIndex_Air)
 
 	// The lamp flame is the only emitter and the target for next-event estimation.
-	lamp := obj.NewKeroseneLamp2(lampSize, emission, 0, useNee)
-	lamp.Translate(&vec3.T{-40, 0, 30})
+	lampMaterial := scene.NewMaterial().N("lamp").E(color.KelvinTemperatureColor2(3000), emission, true)
+	lamp := scene.NewSphere(&vec3.T{-30, lampRadius * 2, 30}, lampRadius, lampMaterial)
 
-	sphereMaterial := scene.NewMaterial().N("diffuse sphere").C(color.NewColor(0.85, 0.75, 0.65))
+	sphereMaterial := scene.NewMaterial().N("diffuse sphere").C(color.NewColor(0.85, 0.65, 0.55)).T(0.0, false, scene.RefractionIndex_Air)
 	sphere := scene.NewSphere(&vec3.T{10, sphereRadius, 40}, sphereRadius, sphereMaterial)
-	roomScene := scene.NewSceneNode().FS(room, lamp).S(sphere)
+	roomScene := scene.NewSceneNode().FS(room).S(sphere).S(lamp)
+
+	if useNee {
+		roomScene.NEEBoundingSphere = &scene.NEEBoundingSphere{Origin: &vec3.T{lamp.Origin[0], lamp.Origin[1], lamp.Origin[2]}, Radius: lampRadius}
+	}
 
 	// Keep the view fixed across the sample-count sweep.
 	eye := &vec3.T{40, 18, -42}

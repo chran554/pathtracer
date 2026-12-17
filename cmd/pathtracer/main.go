@@ -3,6 +3,7 @@ package main
 import "C"
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"math"
 	"math/rand"
@@ -101,16 +102,21 @@ func NewIntersectionInformation() *IntersectionInformation {
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Println("Usage: pathtracer <animation filename>")
+	enableRenderMonitor := flag.Bool("renderMonitor", false, "Send per-pixel render progress over UDP to 127.0.0.1:5050")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: pathtracer [--renderMonitor] <animation filename>")
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	if flag.NArg() != 1 {
+		flag.Usage()
 		os.Exit(1)
 	}
 
-	animationFilename := os.Args[1]
+	animationFilename := flag.Arg(0)
 
 	if _, err := os.Stat(animationFilename); errors.Is(err, os.ErrNotExist) {
-		fmt.Printf("File '%s' do not exist.", animationFilename)
-		fmt.Println("Usage: pathtracer <animation filename>")
+		fmt.Fprintf(os.Stderr, "File %q does not exist.\n", animationFilename)
 		os.Exit(1)
 	}
 
@@ -127,8 +133,11 @@ func main() {
 	fmt.Println("Amount frames:  ", len(animation.Frames))
 	fmt.Println()
 
-	renderMonitor := rendermonitor.NewRenderMonitor()
-	defer renderMonitor.Close()
+	var renderMonitor *rendermonitor.RenderMonitor
+	if *enableRenderMonitor {
+		renderMonitor = rendermonitor.NewRenderMonitor()
+		defer renderMonitor.Close()
+	}
 
 	startRenderTimestamp := time.Now()
 
@@ -143,8 +152,10 @@ func main() {
 
 		frameInformation.renderStartTime = time.Now()
 
-		renderMonitor.Initialize(animation.AnimationName, frame.Filename, animation.Width, animation.Height)
-		time.Sleep(50 * time.Millisecond)
+		if renderMonitor != nil {
+			renderMonitor.Initialize(animation.AnimationName, frame.Filename, animation.Width, animation.Height)
+			time.Sleep(50 * time.Millisecond)
+		}
 
 		fmt.Println(frameInformationPreRenderText(frameInformation))
 
@@ -445,12 +456,11 @@ func parallelPixelRendering(renderedPixelData *floatimage.FloatImage, camera *sc
 			progressbar.Add(1)
 		}
 
-		// "Log" progress to render monitor
-		pixelColor := renderedPixelData.GetPixel(x+renderPass.Dx, y+renderPass.Dy)
-		pixelCounter.Add(1)
-		progress := float64(pixelCounter.Load()) / float64(width*height)
-		// fmt.Printf("progress: %0.02f%%     %f\n", progress*100, progress)
-		rm.SetPixel(x+renderPass.Dx, y+renderPass.Dy, renderPass.PaintWidth, renderPass.PaintHeight, pixelColor, amountSamples, progress)
+		if rm != nil {
+			pixelColor := renderedPixelData.GetPixel(x+renderPass.Dx, y+renderPass.Dy)
+			progress := float64(pixelCounter.Add(1)) / float64(width*height)
+			rm.SetPixel(x+renderPass.Dx, y+renderPass.Dy, renderPass.PaintWidth, renderPass.PaintHeight, pixelColor, amountSamples, progress)
+		}
 	}
 }
 

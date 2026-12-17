@@ -2,7 +2,6 @@ package rendermonitor
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -66,14 +65,8 @@ func (renderMonitor *RenderMonitor) SetPixel(x int, y int, pixelWidth int, pixel
 	renderMonitor.lock.Lock()
 	defer renderMonitor.lock.Unlock()
 
-	var err = errors.New("")
-	for ok := true; ok; ok = err != nil {
-		_, err = renderMonitor.connection.Write(message)
-		if err != nil {
-			// fmt.Printf("Render monitor connection write error: %v", err)
-			time.Sleep(1 * time.Millisecond)
-		}
-	}
+	// Preview updates are best effort. Drop this pixel if the UDP write fails.
+	_, _ = renderMonitor.connection.Write(message)
 }
 
 func (renderMonitor *RenderMonitor) Initialize(imageGroup string, imageName string, width int, height int) {
