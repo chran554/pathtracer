@@ -131,6 +131,7 @@ func (s *serializer) deserializeFrame(frameInformation *FrameInformation) (*scen
 			if _, err := result.InitialMediumStack(); err != nil {
 				return nil, fmt.Errorf("frame %q: %w", frame.Filename, err)
 			}
+			warnSolidCoverage(result)
 			return result, nil
 		}
 	}

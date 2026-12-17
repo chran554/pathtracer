@@ -8,20 +8,34 @@ import (
 type Interpolation string
 
 const (
-	InterpolationNearestNeighbor = "nearest neighbour"
-	InterpolationBilinear        = "bilinear"
-	InterpolationBicubic         = "bicubic"
+	InterpolationNearestNeighbor = "nearest neighbour" // InterpolationNearestNeighbor selects the texel containing the sample point.
+	InterpolationBilinear        = "bilinear"          // InterpolationBilinear blends a 2×2 texel neighborhood linearly along each axis.
+	InterpolationBicubic         = "bicubic"           // InterpolationBicubic blends a 4×4 texel neighborhood using Catmull-Rom weights.
 )
 
+// GetInterpolatedPixelByNormalizedCoordinates samples the image at normalized coordinates.
+// srcX is the horizontal position in [0, 1], from the first column to the last.
+// srcY is the vertical position in [0, 1], from the first row to the last.
+// interpolation selects [InterpolationNearestNeighbor], [InterpolationBilinear], or [InterpolationBicubic].
+// Unrecognized values use nearest-neighbor sampling.
+// The result is the sampled RGBA color.
 func (fi *FloatImage) GetInterpolatedPixelByNormalizedCoordinates(srcX, srcY float64, interpolation Interpolation) *color.Color {
-	imageBounds := fi.Bounds()
-	pixelX := srcX*float64((imageBounds.Max.X-1)-imageBounds.Min.X) + float64(imageBounds.Min.X)
-	pixelY := srcY*float64((imageBounds.Max.Y-1)-imageBounds.Min.Y) + float64(imageBounds.Min.Y)
-	return fi.GetInterpolatedPixel(pixelX, pixelY, interpolation)
+	// Nearest-neighbor sampling divides each axis into one equal interval per texel.
+	scaleX, scaleY := fi.Width, fi.Height
+	if interpolation == InterpolationBilinear || interpolation == InterpolationBicubic {
+		// The interpolation kernels map the endpoints to the first and last texel centers.
+		scaleX--
+		scaleY--
+	}
+	return fi.GetInterpolatedPixel(srcX*float64(scaleX), srcY*float64(scaleY), interpolation)
 }
 
-// GetInterpolatedPixel gets the pixel value at given coordinates.
-// The color of the pixel is calculated using the requested interpolation.
+// GetInterpolatedPixel samples the image in pixel coordinates, clamping texel indices at the edges.
+// srcX is the column position in pixels, in [0, Width) for nearest neighbor or [0, Width-1] between texel centers.
+// srcY is the row position in pixels, in [0, Height) for nearest neighbor or [0, Height-1] between texel centers.
+// interpolation selects [InterpolationNearestNeighbor], [InterpolationBilinear], or [InterpolationBicubic].
+// Unrecognized values use nearest-neighbor sampling, which discards the fractional parts.
+// The result is the sampled RGBA color.
 func (fi *FloatImage) GetInterpolatedPixel(srcX, srcY float64, interpolation Interpolation) *color.Color {
 	switch interpolation {
 	case InterpolationBilinear:
@@ -38,6 +52,11 @@ func (fi *FloatImage) GetInterpolatedPixel(srcX, srcY float64, interpolation Int
 	}
 }
 
+// GetBilinearInterpolatedPixel samples a 2×2 texel neighborhood using linear weights along each axis.
+// srcX is the horizontal position in pixels, spanning [0, Width-1] from first to last texel center.
+// srcY is the vertical position in pixels, spanning [0, Height-1] from first to last texel center.
+// Samples beyond the image use the nearest edge texel for each out-of-bounds index.
+// The result is the bilinearly interpolated RGBA color.
 func (fi *FloatImage) GetBilinearInterpolatedPixel(srcX, srcY float64) *color.Color {
 	x0, y0 := int(math.Floor(srcX)), int(math.Floor(srcY))
 	x1, y1 := x0+1, y0+1
@@ -85,6 +104,11 @@ func (fi *FloatImage) GetBilinearInterpolatedPixel(srcX, srcY float64) *color.Co
 	return &color.Color{R: r, G: g, B: b, A: a}
 }
 
+// GetBicubicInterpolatedPixel samples a 4×4 texel neighborhood using Catmull-Rom weights along each axis.
+// srcX is the horizontal position in pixels, spanning [0, Width-1] from first to last texel center.
+// srcY is the vertical position in pixels, spanning [0, Height-1] from first to last texel center.
+// Out-of-bounds neighborhood indices are clamped to the image edges.
+// The result is the bicubically interpolated RGBA color.
 func (fi *FloatImage) GetBicubicInterpolatedPixel(srcX, srcY float64) *color.Color {
 	x0 := int(math.Floor(srcX))
 	y0 := int(math.Floor(srcY))
@@ -120,6 +144,12 @@ func (fi *FloatImage) GetBicubicInterpolatedPixel(srcX, srcY float64) *color.Col
 	return &color.Color{R: interpolatedR, G: interpolatedG, B: interpolatedB, A: interpolatedA}
 }
 
+// cubicWeights computes uniform Catmull-Rom interpolation weights along one texel axis.
+// t is the fractional offset in [0, 1) from texel i toward texel i+1.
+// The returned weights apply to texels i-1, i, i+1, and i+2, in that order.
+// See the basis matrix in [Uniform Catmull–Rom Splines].
+//
+// [Uniform Catmull–Rom Splines]: https://splines.readthedocs.io/en/0.3.0/euclidean/catmull-rom-uniform.html
 func cubicWeights(t float64) [4]float64 {
 	t2 := t * t
 	t3 := t2 * t

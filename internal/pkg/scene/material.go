@@ -228,7 +228,7 @@ func (m *Material) ProjectionColor(point *vec3.T, textureType TextureType) *colo
 func (m *Material) ProjectionsOfType(textureType TextureType) []*ImageProjection {
 	var projections []*ImageProjection
 	for _, projection := range m.Projections {
-		if projection.Texture != nil && projection.Texture.Type == textureType {
+		if projection != nil && projection.Texture != nil && projection.Texture.Type == textureType {
 			projections = append(projections, projection)
 		}
 	}

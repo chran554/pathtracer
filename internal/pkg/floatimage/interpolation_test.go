@@ -1,6 +1,7 @@
 package floatimage
 
 import (
+	"math"
 	"pathtracer/internal/pkg/color"
 	"testing"
 
@@ -9,6 +10,36 @@ import (
 
 	"github.com/stretchr/testify/assert"
 )
+
+// TestNormalizedNearestNeighbor verifies equal texel extents; the last row and column previously required a coordinate of exactly one.
+func TestNormalizedNearestNeighbor(t *testing.T) {
+	// Arrange
+	const width, height = 8, 4
+	src := NewFloatImage("texel grid", width, height)
+	for y := range height {
+		for x := range width {
+			src.SetPixel(x, y, color.NewColor(float64(x)/width, float64(y)/height, 0))
+		}
+	}
+
+	for y := range height {
+		for x := range width {
+			// Act
+			left, top := float64(x)/width, float64(y)/height
+			right := math.Nextafter(float64(x+1)/width, 0)
+			bottom := math.Nextafter(float64(y+1)/height, 0)
+			first := src.GetInterpolatedPixelByNormalizedCoordinates(left, top, InterpolationNearestNeighbor)
+			last := src.GetInterpolatedPixelByNormalizedCoordinates(right, bottom, InterpolationNearestNeighbor)
+
+			// Assert
+			want := src.GetPixel(x, y)
+			if *first != *want || *last != *want {
+				t.Fatalf("texel (%d,%d): got %v and %v at opposite corners, want %v", x, y, first, last, want)
+			}
+		}
+	}
+	assert.Equal(t, src.GetPixel(width-1, height-1), src.GetInterpolatedPixelByNormalizedCoordinates(1, 1, InterpolationNearestNeighbor))
+}
 
 func TestInterpolation_Save(t *testing.T) {
 	// 1. Create a 5x5 test image with linear color values.

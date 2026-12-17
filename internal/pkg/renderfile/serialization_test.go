@@ -2,14 +2,17 @@ package renderfile
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"image"
 	"image/png"
+	"log"
 	"os"
 	"path/filepath"
 	"pathtracer/internal/pkg/color"
 	"pathtracer/internal/pkg/floatimage"
 	"pathtracer/internal/pkg/scene"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -71,7 +74,8 @@ func TestLegacyRawImageOutputFlag(t *testing.T) {
 	require.False(t, restored.WriteExrImageFile)
 }
 
-func TestSharedAlbedoAndTransparencyImage(t *testing.T) {
+// TestSharedAlbedoAndScalarImage verifies scalar maps retain linear samples when sharing an albedo image.
+func TestSharedAlbedoAndScalarImage(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "shared-gray.png")
 	file, err := os.Create(path)
@@ -81,9 +85,11 @@ func TestSharedAlbedoAndTransparencyImage(t *testing.T) {
 	require.NoError(t, png.Encode(file, pixels))
 	require.NoError(t, file.Close())
 
-	projections := roundTripTextureRoles(t, path, scene.TextureTypeAlbedo, scene.TextureTypeTransparency)
+	projections := roundTripTextureRoles(t, path, scene.TextureTypeAlbedo, scene.TextureTypeTransparency, scene.TextureTypeCoverage)
 	assert.InDelta(t, 0.21586, projections[0].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-5)
 	assert.InDelta(t, 128.0/255, projections[1].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-6)
+	assert.Equal(t, scene.TextureTypeCoverage, projections[2].Texture.Type)
+	assert.InDelta(t, 128.0/255, projections[2].Texture.Image.GetPixel(0, 0).ChannelAverage(), 1e-6)
 }
 
 func TestSharedEXRTexture(t *testing.T) {
@@ -260,5 +266,44 @@ func TestMetallicRoughnessSerialization(t *testing.T) {
 	assert.Equal(t, 0.4, fields["metallicness"])
 	for _, key := range []string{"glossiness", "diffuse", "colorize-reflection", "fresnel-max-reflection"} {
 		assert.NotContains(t, fields, key)
+	}
+}
+
+// TestSolidCoverageWarnings verifies save and load each report coverage once per affected solid material.
+func TestSolidCoverageWarnings(t *testing.T) {
+	// Arrange
+	mask := scene.NewTexture(nil, scene.TextureTypeCoverage)
+	solid := scene.NewMaterial().N("projected solid").T(0, true, 1).PP(mask, &vec3.Zero, vec3.UnitX, vec3.UnitY)
+	thin := scene.NewMaterial().N("thin override").PP(mask, &vec3.Zero, vec3.UnitX, vec3.UnitY)
+	facet := &scene.Facet{Vertices: []*vec3.T{&vec3.Zero, &vec3.UnitX, &vec3.UnitY}, Textures: []*scene.FacetTexture{{Texture: mask}}}
+	parent := &scene.FacetStructure{
+		Material: scene.NewMaterial().N("inherited solid").T(0, true, 1),
+		FacetStructures: []*scene.FacetStructure{
+			{Facets: []*scene.Facet{facet}},
+			{Facets: []*scene.Facet{facet}},
+			{Material: thin, Facets: []*scene.Facet{facet}},
+		},
+	}
+	node := scene.NewSceneNode().SN(scene.NewSceneNode().FS(parent).S(scene.NewSphere(&vec3.Zero, 1, solid), scene.NewSphere(&vec3.UnitZ, 1, solid)))
+	camera := scene.NewCamera(&vec3.UnitZ, &vec3.Zero, 1, 1)
+	animation := scene.NewAnimation("coverage", 2, 2, 1, false, false).AddFrame(scene.NewFrame("frame", 0, camera, node))
+	path := filepath.Join(t.TempDir(), "coverage.render.zip")
+	saveLog, loadLog := new(bytes.Buffer), new(bytes.Buffer)
+	originalWriter := log.Writer()
+	t.Cleanup(func() { log.SetOutput(originalWriter) })
+
+	// Act
+	log.SetOutput(saveLog)
+	require.NoError(t, WriteRenderFile(path, animation))
+	log.SetOutput(loadLog)
+	_, err := ReadRenderFile(path)
+	require.NoError(t, err)
+
+	// Assert
+	for _, output := range []string{saveLog.String(), loadLog.String()} {
+		require.Equal(t, 2, strings.Count(output, "coverage on a solid object has undefined behavior"))
+		require.Contains(t, output, "projected solid")
+		require.Contains(t, output, "inherited solid")
+		require.NotContains(t, output, "thin override")
 	}
 }

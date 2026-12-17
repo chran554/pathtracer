@@ -87,6 +87,7 @@ func (s *serializer) serializeFrameFile(frame *scene.Frame) (*FrameInformation, 
 	if _, err := frame.InitialMediumStack(); err != nil {
 		return nil, fmt.Errorf("frame %q: %w", frame.Filename, err)
 	}
+	warnSolidCoverage(frame)
 	s.clearFrameCache()
 
 	filePrefix := frame.Filename

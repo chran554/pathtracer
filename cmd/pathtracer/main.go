@@ -637,6 +637,35 @@ func tracePathSampledWithNeeTargets(ray *scene.Ray, camera *scene.Camera, scn *s
 			ii.material = scene.NewMaterial() // Default material is rough white dielectric.
 		}
 
+		if mask := textureColorAtHit(ii, scene.TextureTypeCoverage); mask != nil {
+			coverage := surfaceUnit(mask.ChannelAverage())
+			noHitDecision := coverage == 0 || ((coverage < 1) && (random() >= coverage))
+
+			if noHitDecision {
+				// Step past the hole along the same ray, remaining in the incident medium.
+				offset := ray.Heading.Normalized()
+				offset.Scale(epsilonDistance)
+				origin := ii.intersectionPoint.Added(&offset)
+				continuation := scene.Ray{Origin: &origin, Heading: ray.Heading}
+
+				// Capture extinction before a later boundary can change the medium stack.
+				var transmittance *color.Color
+				if camera.RenderType == scene.Pathtracing {
+					if medium := rayContexts[len(rayContexts)-1]; medium.Absorption != nil {
+						transmittance = Beer(medium.Absorption, vec3.Distance(ray.Origin, &origin))
+					}
+				}
+
+				const depthIncrement = 1
+				radiance := tracePathSampledWithNeeTargets(&continuation, camera, scn, currentDepth+depthIncrement, rayContexts, random, neeTargets)
+				if transmittance != nil {
+					radiance.ChannelMultiply(transmittance)
+				}
+
+				return radiance
+			}
+		}
+
 		albedo, transparency := albedoAndTransparency(ii)
 
 		if camera.RenderType == scene.Raycasting || camera.RenderType == "" {

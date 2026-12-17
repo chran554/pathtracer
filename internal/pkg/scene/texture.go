@@ -8,13 +8,14 @@ import (
 type TextureType string
 
 const (
-	TextureTypeAlbedo            TextureType = "albedo"
-	TextureTypeNormalMap         TextureType = "normalmap"
-	TextureTypeNormalMap_OpenGL  TextureType = "normalmap-opengl"
-	TextureTypeNormalMap_DirectX TextureType = "normalmap-directx"
-	TextureTypeRoughness         TextureType = "roughness"
-	TextureTypeTransparency      TextureType = "transparency"
-	TextureTypeMetallicness      TextureType = "metallicness"
+	TextureTypeAlbedo            TextureType = "albedo"            // Tints the base color with RGB and supplies opacity through alpha.
+	TextureTypeNormalMap         TextureType = "normalmap"         // Perturbs the shading normal (using the default OpenGL convention).
+	TextureTypeNormalMap_OpenGL  TextureType = "normalmap-opengl"  // Perturbs the shading normal. Supplies a tangent-space normal with positive Y in the green channel.
+	TextureTypeNormalMap_DirectX TextureType = "normalmap-directx" // Perturbs the shading normal. Supplies a tangent-space normal with negative Y in the green channel.
+	TextureTypeRoughness         TextureType = "roughness"         // Scales material roughness by the mean RGB value.
+	TextureTypeTransparency      TextureType = "transparency"      // Uses mean RGB to increase dielectric transmission.
+	TextureTypeMetallicness      TextureType = "metallicness"      // Scales material metallicness by the mean RGB value.
+	TextureTypeCoverage          TextureType = "coverage"          // Uses mean RGB as the hit probability on thin surfaces. Behavior on solids is undefined.
 )
 
 func (t TextureType) String() string { return string(t) }
@@ -64,7 +65,8 @@ func (t *Texture) GetInterpolatedPixel(x float64, y float64) *color.Color {
 	case TextureTypeAlbedo:
 		c.A = c.A * float32(t.Strength)
 
-	case TextureTypeRoughness,
+	case TextureTypeCoverage,
+		TextureTypeRoughness,
 		TextureTypeMetallicness,
 		TextureTypeTransparency:
 		c.Multiply(float32(t.Strength))

@@ -328,7 +328,7 @@ func (f *Facet) IsTriangleFacet() bool {
 
 func (f *Facet) GetTextureByType(textureType TextureType) *FacetTexture {
 	for _, texture := range f.Textures {
-		if texture.Texture != nil && texture.Texture.Type == textureType {
+		if texture != nil && texture.Texture != nil && texture.Texture.Type == textureType {
 			return texture
 		}
 	}
