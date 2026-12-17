@@ -19,9 +19,9 @@ const (
 
 	imageWidth    = 1000
 	imageHeight   = 800
-	magnification = 1.0 // 0.5
+	magnification = 1.0
 
-	amountSamples = 512 // 1024 // 1024 * 4 // 1024 // 512
+	amountSamples = 512 // 1024 * 4 // 1024 // 512
 
 	skyDomeEmission = 0.45
 
@@ -29,7 +29,7 @@ const (
 
 	leafScale        = 1.15
 	treeCount        = 3
-	lampPostCount    = 5
+	lampPostCount    = 6
 	lampPostEmission = 5
 )
 
@@ -46,6 +46,7 @@ func main() {
 	textureEnv := scene.NewTextureReferenceOrPanic("textures/equirectangular/331_PDM_BG1.jpg", scene.TextureTypeAlbedo)
 	textureLeaf := scene.NewTextureReferenceOrPanic("textures/tree/Leaves0120_35_S_02.png", scene.TextureTypeAlbedo)
 	textureLeafRoughness := scene.NewTextureReferenceOrPanic("textures/tree/Leaves0120_35_S_Roughness.png", scene.TextureTypeRoughness)
+	textureLeafCoverage := scene.NewTextureReferenceOrPanic("textures/tree/Leaves0120_35_S_Coverage.png", scene.TextureTypeCoverage)
 	textureBark := scene.NewTextureReferenceOrPanic("textures/tree/BarkDecidious0143_5_S.jpg", scene.TextureTypeAlbedo)
 
 	skydomeMaterial := scene.NewMaterial().
@@ -70,24 +71,15 @@ func main() {
 
 	leafMaterial := scene.NewMaterial().
 		C(color.White).
-		T(0.2, false, scene.RefractionIndex_Air). // Refraction index green leaves 1.40-1.48
+		T(0.1, false, scene.RefractionIndex_GreenLeaves).
 		M(0, 0.8).
 		PP(textureLeaf, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0}).
-		PP(textureLeafRoughness, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0})
+		PP(textureLeafRoughness, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0}).
+		PP(textureLeafCoverage, &vec3.T{0, 0, 0}, vec3.T{1, 0, 0}, vec3.T{0, 1, 0})
 
-	testLeaf := obj.NewSquareFacetStructure(obj.SquareTypeXYPlane, nil, true)
-	testLeaf.Material = leafMaterial
-	testLeaf.Material = leafMaterial.DeepCopy()
-	testLeaf.Material.Color = leafMaterial.Color
-	testLeaf.Material.Emission = leafMaterial.Emission
-	testLeaf.Material.Absorption = leafMaterial.Absorption
-
-	for _, projection := range testLeaf.Material.Projections {
-		projection.Origin = &vec3.T{-0.5, -0.5, 0}
-		projection.U = &vec3.T{1, 0, 0}
-		projection.V = &vec3.T{0, 1, 0}
-	}
-	testLeaf.Translate(&vec3.T{0, 5, 0})
+	testLeaf := createTestLeaf(leafMaterial)
+	testLeaf.ScaleUniform(&vec3.T{0, 0, 0}, 10.0)
+	testLeaf.Translate(&vec3.T{0, 5, 5})
 
 	var trees []*scene.FacetStructure
 	for i := range treeCount {
@@ -138,8 +130,8 @@ func main() {
 		FS(ground).
 		FS(lampposts...).
 		FS(gopher1, gopher2).
-		FS(trees...).
-		FS(testLeaf)
+		FS(trees...)
+	//FS(testLeaf)
 
 	cameraOrigin := &vec3.T{0, 1.8, -15}
 	focusPoint := &vec3.T{0, 5, 0}
@@ -160,6 +152,21 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+}
+
+func createTestLeaf(leafMaterial *scene.Material) *scene.FacetStructure {
+	testLeaf := obj.NewSquareFacetStructure(obj.SquareTypeXYPlane, nil, true)
+	testLeaf.Material = leafMaterial.DeepCopy()
+	testLeaf.Material.Color = leafMaterial.Color
+	testLeaf.Material.Emission = leafMaterial.Emission
+	testLeaf.Material.Absorption = leafMaterial.Absorption
+
+	for _, projection := range testLeaf.Material.Projections {
+		projection.Origin = &vec3.T{-0.5, -0.5, 0}
+		projection.U = &vec3.T{1, 0, 0}
+		projection.V = &vec3.T{0, 1, 0}
+	}
+	return testLeaf
 }
 
 func createTree(rndSeed int64, textureBark *scene.Texture, leafMaterial *scene.Material, treeParams Params) *scene.FacetStructure {

@@ -390,8 +390,8 @@ func (fs *FacetStructure) scale(scaleOrigin *vec3.T, scale *vec3.T, scaledPoints
 		for _, projection := range fs.Material.Projections {
 			if _, ok := scaledImageProjections[projection]; !ok {
 				scalePoint(projection.Origin, scaleOrigin, scale, scaledPoints)
-				projection.U.Mul(scale)
-				projection.V.Mul(scale)
+				scalePoint(projection.U, &vec3.Zero, scale, scaledPoints)
+				scalePoint(projection.V, &vec3.Zero, scale, scaledPoints)
 
 				scaledImageProjections[projection] = struct{}{}
 			}

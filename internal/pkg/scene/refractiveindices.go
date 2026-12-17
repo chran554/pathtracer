@@ -37,6 +37,7 @@ const (
 	RefractionIndex_Flourite                        = 1.434
 	RefractionIndex_FusedQuartz                     = 1.46
 	RefractionIndex_Garnet                          = 1.80 //	1.73-1.89
+	RefractionIndex_GreenLeaves                     = 1.44 // Refraction index green leaves 1.40-1.48
 	RefractionIndex_Hydroxyapatite_synthetic        = 1.649
 	RefractionIndex_IodineCrystal                   = 3.34
 	RefractionIndex_LiquidCarbonDioxide             = 1.20
