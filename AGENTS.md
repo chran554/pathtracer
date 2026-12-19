@@ -46,6 +46,11 @@ The community-maintained layout guide groups executable entry points under `cmd/
 - Format edited Go files with `gofmt -w`. The Makefile's `fmt` target checks formatting.
 - To check a visual change on macOS, run `./build_and_render.sh cornellbox`, substituting the name of a scene that exercises the change. The script generates `scene/<name>.render.zip` and replaces `rendered/<name>/` before rendering. Save any comparison images you need from that directory first.
 
+## Glossary
+
+Use and update the `GLOSSARY.md` with explanations of concepts and words that are used to communicate features and concepts developing and maintaining the pathtracer application.
+Make sure the explanations are concise, crisp and to the point, using plain language.
+
 ## Project skill
 
 The [run-workflow skill](.agents/skills/run-workflow/SKILL.md) describes how to orchestrate multi-agent tasks in clients that provide the `run_workflow` tool.

@@ -13,7 +13,7 @@ import (
 const (
 	animationName = "textured_vase_test"
 
-	amountSamples = 1024 * 4 //* 2
+	amountSamples = 1024 * 24 //* 2
 	lensRadius    = 2.0
 
 	cameraDistanceFactor = 1.0
@@ -21,10 +21,12 @@ const (
 	imageWidth    = 200
 	imageHeight   = 400
 	magnification = 3.0 // 2.0 / 3.0
+
+	lampEmission = 5.0
 )
 
 func main() {
-	cornellBox := obj.NewWhiteCornellBox(&vec3.T{150, 150, 200}, true, 3.0) // cm, as units. I.e. a 5x3x5m room
+	cornellBox := obj.NewWhiteCornellBox(&vec3.T{150, 150, 200}, true, lampEmission) // cm, as units. I.e. a 5x3x5m room
 	setCornellBoxMaterial(cornellBox)
 
 	pillarHeight := 10.0
@@ -45,8 +47,12 @@ func main() {
 
 	vase := obj.NewTexturedVase(40)
 	vase.Translate(&vec3.T{0, pillarHeight, 0})
+	vase.Material = scene.NewMaterial().N("Vase").
+		T(0, true, scene.RefractionIndex_Porcelain).
+		M(0, 0.1)
 
-	scn := scene.NewSceneNode().FS(cornellBox, pillar, vase)
+	scn := scene.NewSceneNode().
+		FS(cornellBox, pillar, vase)
 
 	cameraOrigin := vase.Bounds.Center().Add(&vec3.T{-30, 50, -100})
 	cameraOrigin.Scale(cameraDistanceFactor)

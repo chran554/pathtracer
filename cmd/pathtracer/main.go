@@ -801,7 +801,7 @@ func textureColorAtHit(ii *IntersectionInformation, kind scene.TextureType) *col
 		texture := ii.intersectedFacet.GetTextureByType(kind)
 		if texture != nil && texture.Texture.Image != nil {
 			if uv := interpolateTriangleTextureCoordinate(texture, ii.intersectedFacetVertexWeights); uv != nil {
-				return texture.Texture.GetInterpolatedPixel(uv[0], uv[1])
+				return texture.Texture.GetInterpolatedPixel(uv[0], 1-uv[1])
 			}
 		}
 	}

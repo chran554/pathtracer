@@ -2,6 +2,8 @@
 
 A pathtracer written in go (golang) for testing out pathtracing ideas and algorithms as well as learning the go programming language.
 
+For terms used in the renderer and scene generators, see the link:GLOSSARY.md[glossary].
+
 .The Go Gopher mascot rendered by the pathtracer
 image::documentation/images/go_gopher.png[Go Gopher]
 
